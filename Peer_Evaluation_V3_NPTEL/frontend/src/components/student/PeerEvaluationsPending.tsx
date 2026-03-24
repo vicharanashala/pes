@@ -12,13 +12,13 @@ type Props = {
 
 interface Evaluation {
   _id: string;
-  exam: {
+  exam?: {
     _id: string;
     title: string;
     numQuestions: number;
     maxMarks: number[];
     questions: string[];
-  };
+  } | null;
   submissionId: string | null;
   pdfUrl: string | null;
   answerKeyUrl?: string | null;
@@ -54,6 +54,9 @@ const PeerEvaluationsPending = ({ darkMode }: Props) => {
         const res = await axios.get(`http://localhost:${PORT}/api/student/pending-evaluations`, {
           headers: { Authorization: `Bearer ${token}` },
         });
+
+        console.log("getPendingEvaluations response:", res.data);
+
         setPending(res.data.evaluations || []);
       } catch (err: any) {
         setError(err.response?.data?.error || err.response?.data?.message || "Failed to fetch pending evaluations");
@@ -65,6 +68,8 @@ const PeerEvaluationsPending = ({ darkMode }: Props) => {
   }, []);
 
   const openEvaluation = async (ev: Evaluation) => {
+    if (!ev.exam) return;
+
     setOpenEval(ev);
     setMarks(Array(ev.exam.numQuestions).fill(""));
     setFeedback("");
@@ -180,6 +185,12 @@ const PeerEvaluationsPending = ({ darkMode }: Props) => {
             {error}
           </div>
         </div>
+      ) : pending.length === 0 ? (
+        <div className="flex flex-col items-center">
+          <div className="rounded-2xl shadow p-6 text-lg font-semibold bg-opacity-50">
+            No pending evaluations found.
+          </div>
+        </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {pending.map((ev, i) => (
@@ -189,17 +200,18 @@ const PeerEvaluationsPending = ({ darkMode }: Props) => {
               </div>
               <div>
                 <div className="font-semibold text-xl mb-2 flex items-center gap-2">
-                  <BsStars className="text-blue-400" /> {ev.exam.title}
+                  <BsStars className="text-blue-400" /> {ev.exam?.title || "Untitled Exam"}
                 </div>
                 <div className="mb-2">
-                  <span className="font-medium">Questions:</span> {ev.exam.numQuestions}
+                  <span className="font-medium">Questions:</span> {ev.exam?.numQuestions ?? 0}
                 </div>
               </div>
               <button
-                className="mt-2 bg-gradient-to-r from-blue-400 to-purple-400 text-white px-4 py-2 rounded-xl hover:from-blue-500 hover:to-purple-500 transition font-bold shadow"
+                className="mt-2 bg-gradient-to-r from-blue-400 to-purple-400 text-white px-4 py-2 rounded-xl hover:from-blue-500 hover:to-purple-500 transition font-bold shadow disabled:opacity-50 disabled:cursor-not-allowed"
                 onClick={() => openEvaluation(ev)}
+                disabled={!ev.exam}
               >
-                Start Evaluation
+                Submit Evaluation
               </button>
             </div>
           ))}
