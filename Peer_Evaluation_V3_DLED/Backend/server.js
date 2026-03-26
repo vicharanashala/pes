@@ -9,6 +9,7 @@ import teachRoutes from "./routes/teachRoutes.js";
 import taRoutes from "./routes/taRoutes.js";
 import studentRoutes from "./routes/studentRoutes.js";
 import { fileURLToPath } from "url";
+import reliabilityRoutes from "./routes/reliabilityRoutes.js";
 
 dotenv.config();
 
@@ -36,6 +37,7 @@ app.use("/api/admin", adminRoutes);
 app.use("/api/teacher", teachRoutes);
 app.use("/api/ta", taRoutes);
 app.use("/api/student", studentRoutes);
+app.use("/api/reliability", reliabilityRoutes);
 
 const startServer = async () => {
   try {

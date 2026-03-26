@@ -17,7 +17,13 @@ import { showMessage } from '../utils/Message';
 
 export default function StudentDashboard() {
   const [activeTab, setActiveTab] = useState('home');
-  const [user, setUser] = useState({ name: '', email: '', role: '', isTA: false });
+const [user, setUser] = useState({ 
+  name: '', 
+  email: '', 
+  role: '', 
+  isTA: false,
+  peerReliability: 0
+});
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [taBatchInfo, setTaBatchInfo] = useState(null);
   const [selectedTABatch, setSelectedTABatch] = useState('');
@@ -864,6 +870,9 @@ export default function StudentDashboard() {
               <p style={{ fontSize: '1.2rem', margin: '0.5rem 0' }}>
                 <strong>Role:</strong> {user.role.charAt(0).toUpperCase() + user.role.slice(1)}
               </p>
+              <p style={{ fontSize: '1.2rem', margin: '0.5rem 0' }}>
+  <strong>Peer Reliability:</strong> {user.peerReliability ?? 0}%
+</p>
               <div style={{ marginTop: 'auto' }}>
                 <button
                   onClick={() => navigate('/change-password')}
