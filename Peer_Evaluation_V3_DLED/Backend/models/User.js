@@ -24,6 +24,10 @@ const userSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    peerReliability: {
+      type: Number,
+      default: 0
+    },
   },
   { timestamps: true }
 );

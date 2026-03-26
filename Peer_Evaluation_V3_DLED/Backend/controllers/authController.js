@@ -486,7 +486,8 @@ export const getProfile = async (req, res) => {
     name: req.user.name,
     email: req.user.email,
     role: req.user.role,
-    isTA: req.user.isTA
+    isTA: req.user.isTA,
+    peerReliability: req.user.peerReliability || 0
   });
 };
 
