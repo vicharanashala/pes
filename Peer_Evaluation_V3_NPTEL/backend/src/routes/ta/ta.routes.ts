@@ -22,6 +22,12 @@ import { authMiddleware } from '../../middlewares/authMiddleware.ts';
 import { authorizeRoles } from '../../middlewares/authorizeRoles.ts';
 import { authorizeTA } from '../../middlewares/authorizeTA.ts';
 
+import {
+  getNotifications,
+  markAsRead,
+  markAllAsRead
+} from '../../controllers/ta/notification.controller.ts';
+
 const router = Router();
 
 // Wrap async middleware to handle errors properly
@@ -75,5 +81,17 @@ router.post('/complete-evaluation/:ticketId', asyncHandler(completeUncheckedEval
 
 // Get unchecked evaluation statistics
 router.get('/unchecked-stats', asyncHandler(getUncheckedEvaluationStats));
+
+//notification-vanshika
+// Get all notifications for TA - Vanshika
+router.get('/notifications', asyncHandler(getNotifications));
+
+// Mark a single notification as read - Vanshika
+router.patch('/notifications/:id/read', asyncHandler(markAsRead));
+
+// Mark all notifications as read - Vanshika
+router.patch('/notifications/read-all', asyncHandler(markAllAsRead));
+
+
 
 export default router;

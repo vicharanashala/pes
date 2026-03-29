@@ -18,6 +18,14 @@ import {
 import { motion, AnimatePresence } from "framer-motion"; // For advanced animations
 import UncheckedEvaluations from "../components/TA/UncheckedEvaluations";
 
+// Vanshika - Notification Interface
+interface TANotification {
+  id: string;
+  message: string;
+  read: boolean;
+  type: "evaluation" | "reminder" | "resolved";
+  createdAt: string;
+}
 // Update TAProfile interface
 interface TAProfile {
   name: string;
@@ -32,6 +40,7 @@ interface TAProfile {
     name: string;
   }>;
 }
+
 
 // Update PendingEnrollment interface
 interface PendingEnrollment {
@@ -133,6 +142,9 @@ const getColors = (isDarkMode: boolean): Palette =>
 
 const TADashboard = ({ onLogout }: { onLogout?: () => void }) => {
   const [activePage, setActivePage] = useState("home");
+  
+  
+
   const [showSidebar, setShowSidebar] = useState(true);
   const [logoutDialog, setLogoutDialog] = useState(false);
   const [darkMode, setDarkMode] = useState(false); // Initial state for dark mode
@@ -149,6 +161,8 @@ const TADashboard = ({ onLogout }: { onLogout?: () => void }) => {
   const [newMarks, setNewMarks] = useState<number[]>([]);
   // Replace flaggedEvaluations with studentTickets
   const [studentTickets, setStudentTickets] = useState<StudentTicket[]>([]);
+  //addition 
+  
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -157,10 +171,43 @@ const TADashboard = ({ onLogout }: { onLogout?: () => void }) => {
   const [pendingEnrollments, setPendingEnrollments] = useState<
     PendingEnrollment[]
   >([]);
-  const [taProfile, setTaProfile] = useState<TAProfile | null>(null);
+
+  // stats ->vanshika
+const openTickets = studentTickets.filter(t => t.status === "open").length;
+const closedTickets = studentTickets.filter(t => t.status === "closed").length;
+const escalatedTickets = studentTickets.filter(t => t.escalatedToTeacher === true).length;
+const pendingCount = pendingEnrollments.length;
+//
 
   // Memoize token to prevent constant re-creation
-  const token = useMemo(() => localStorage.getItem("token"), []);
+const token = useMemo(() => localStorage.getItem("token"), []);
+
+//  Notification Stats->vanshika
+const [notifications, setNotifications] = useState<TANotification[]>([]);
+const [showNotifications, setShowNotifications] = useState(false);
+
+// fetching notifications from backend - vanshika
+useEffect(() => {
+  const fetchNotifications = async () => {
+    try {
+      const response = await fetch(`http://localhost:${PORT}/api/ta/notifications`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      if (!response.ok) return;
+      const data = await response.json();
+      setNotifications(data.notifications || []);
+    } catch (err) {
+      console.error('Could not fetch notifications:', err);
+    }
+  };
+  fetchNotifications();
+}, [token]);
+//
+
+  const [taProfile, setTaProfile] = useState<TAProfile | null>(null);
+
   
   // Memoize current palette to prevent unnecessary recalculations
   const currentPalette = useMemo(() => getColors(darkMode), [darkMode]);
@@ -601,6 +648,71 @@ const TADashboard = ({ onLogout }: { onLogout?: () => void }) => {
       ),
       home: (
         <div className="flex flex-col items-center justify-start w-full h-full pt-10 pb-4">
+          {/*  Overview of stats  - Added by Vanshika */}
+<h2 className="text-xl font-bold mb-4"
+    style={{ color: currentPalette["text-dark"] }}>
+  📊 Quick Overview
+</h2>
+
+<div className="grid grid-cols-2 md:grid-cols-4 gap-4 w-full max-w-4xl mb-8">
+  
+  <div className="rounded-xl p-4 text-center" 
+       style={{ backgroundColor: currentPalette["bg-secondary"], 
+                border: `1px solid ${currentPalette["border-soft"]}` }}>
+    <p className="text-2xl mb-1">🗂️</p>
+    <p className="text-3xl font-bold" 
+       style={{ color: currentPalette["accent-purple"] }}>
+      {openTickets}
+    </p>
+    <p className="text-sm mt-1" 
+       style={{ color: currentPalette["text-muted"] }}>
+      Active Issues
+    </p>
+  </div>
+
+  <div className="rounded-xl p-4 text-center" 
+       style={{ backgroundColor: currentPalette["bg-secondary"], 
+                border: `1px solid ${currentPalette["border-soft"]}` }}>
+    <p className="text-2xl mb-1">☑️</p>
+    <p className="text-3xl font-bold" 
+       style={{ color: currentPalette["accent-pink"] }}>
+      {closedTickets}
+    </p>
+    <p className="text-sm mt-1" 
+       style={{ color: currentPalette["text-muted"] }}>
+      Resolved
+    </p>
+  </div>
+
+  <div className="rounded-xl p-4 text-center" 
+       style={{ backgroundColor: currentPalette["bg-secondary"], 
+                border: `1px solid ${currentPalette["border-soft"]}` }}>
+    <p className="text-2xl mb-1">⬆️</p>
+    <p className="text-3xl font-bold" 
+       style={{ color: currentPalette["accent-lilac"] }}>
+      {escalatedTickets}
+    </p>
+    <p className="text-sm mt-1" 
+       style={{ color: currentPalette["text-muted"] }}>
+      Sent to Teacher
+    </p>
+  </div>
+
+  <div className="rounded-xl p-4 text-center" 
+       style={{ backgroundColor: currentPalette["bg-secondary"], 
+                border: `1px solid ${currentPalette["border-soft"]}` }}>
+    <p className="text-2xl mb-1">📩</p>
+    <p className="text-3xl font-bold" 
+       style={{ color: currentPalette["accent-bright-yellow"] }}>
+      {pendingCount}
+    </p>
+    <p className="text-sm mt-1" 
+       style={{ color: currentPalette["text-muted"] }}>
+      Awaiting Approval
+    </p>
+  </div>
+
+</div>
           <h1
             className="text-4xl font-bold text-center mb-6"
             style={{ color: currentPalette["text-dark"] }}
@@ -1421,7 +1533,67 @@ const TADashboard = ({ onLogout }: { onLogout?: () => void }) => {
       </motion.div>
 
       {/* Main Content */}
+      
       <div className="flex-1 relative overflow-y-auto p-4 flex flex-col z-10">
+        
+        {/* bell + dropdown - vanshika */}
+<div className="flex justify-end mb-2 relative">
+  <button
+    onClick={() => setShowNotifications(!showNotifications)}
+    className="relative p-2 rounded-full"
+    style={{ backgroundColor: currentPalette["bg-secondary"] }}
+  >
+    📢
+    {notifications.filter(n => !n.read).length > 0 && (
+      <span className="absolute -top-1 -right-1 text-white text-xs rounded-full h-5 w-5 flex items-center justify-center"
+            style={{ backgroundColor: currentPalette["accent-pink"] }}>
+        {notifications.filter(n => !n.read).length}
+      </span>
+    )}
+  </button>
+
+  {showNotifications && (
+    <div className="absolute top-10 right-0 w-72 rounded-xl shadow-xl z-50 p-3"
+         style={{ backgroundColor: currentPalette["bg-primary"], border: `1px solid ${currentPalette["border-soft"]}` }}>
+      <h3 className="font-bold mb-2" style={{ color: currentPalette["text-dark"] }}>
+        🔔 What's New?
+      </h3>
+      {notifications.map(n => (
+        <div key={n.id} className="p-2 mb-1 rounded-lg"
+     style={{ 
+       backgroundColor: n.read 
+         ? currentPalette["bg-secondary"]
+         : currentPalette["accent-light-purple"] + "20"
+     }}>
+  <div className="flex justify-between items-center">
+    <p className="text-sm font-medium" style={{ color: currentPalette["text-dark"] }}>
+      {n.message}
+    </p>
+    {!n.read && (
+      <span className="h-2 w-2 rounded-full ml-2" 
+            style={{ backgroundColor: currentPalette["accent-pink"] }}>
+      </span>
+    )}
+  </div>
+  {!n.read && (
+    <button
+      onClick={() => setNotifications(prev =>
+        prev.map(notif =>
+          notif.id === n.id ? { ...notif, read: true } : notif
+        )
+      )}
+      className="text-xs mt-1 hover:underline"
+      style={{ color: currentPalette["accent-purple"] }}
+    >
+      Mark as Read
+    </button>
+  )}
+</div>
+      ))}
+    </div>
+  )}
+</div>
+
         <div
           className="rounded-xl shadow-xl w-full h-auto mt-8 mb-8 p-6 flex items-start justify-center overflow-auto max-w-5xl mx-auto transform transition-all duration-300"
           style={{
