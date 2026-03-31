@@ -2,6 +2,7 @@ import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import Home from './pages/Home';
 import Login from './pages/Login';
 import Register from './pages/Register';
+import Analytics from './pages/Analytics';
 import AdminDashboard from './pages/AdminDashboard';
 import ForgotPassword from './pages/ForgotPassword';
 import StudentDashboard from './pages/StudentDashboard';
@@ -23,6 +24,7 @@ export default function App() {
         <Route path="/dashboard" element={<StudentDashboard />} />
         <Route path="/teacher" element={<TeacherDashboard />} /> 
         <Route path="/ta" element={<TADashboard />} />
+        <Route path="/analytics" element={<Analytics />} />
         <Route path="/reset-password" element={<ResetPassword />} />
       </Routes>
     </Router>
