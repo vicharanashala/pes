@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { data, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { FaBook, FaUsers, FaGraduationCap, FaLaptopCode } from 'react-icons/fa';
 import '../styles/Teacher/TeacherDashboard.css';
 import { containerStyle, sidebarStyle, mainStyle, contentStyle, sidebarToggleBtnStyle, buttonStyle, sectionHeading } from '../styles/Teacher/TeacherDashboard.js';
@@ -159,8 +159,13 @@ export default function TeacherDashboard() {
           const data = await response.json();
 
           if (Array.isArray(data.exams)) {
-            setExams(data.exams);
-          } else {
+            console.log(data.exams);
+const examsWithStatus = data.exams.map((exam) => ({
+  ...exam,
+  status: exam.status || "Peer Reviewed",
+}));
+
+setExams(examsWithStatus);          } else {
             console.error('Invalid response format for exams:', data);
             setExams([]);
           }
@@ -726,6 +731,16 @@ export default function TeacherDashboard() {
     }
   };
 
+  const updateExamStatus = (examId, newStatus) => {
+  setExams(prev =>
+    prev.map(exam =>
+      exam._id === examId
+        ? { ...exam, status: newStatus }
+        : exam
+    )
+  );
+};
+
   return (
     <div
       className={`teacher-dashboard-bg${sidebarOpen ? ' sidebar-open' : ''}`}
@@ -1248,6 +1263,7 @@ export default function TeacherDashboard() {
               {/* List of Exams */}
               <ExamList 
                 exams={exams} 
+                updateExamStatus={updateExamStatus}
                 handleEditClick={handleEditClick} 
                 handleDownloadPDF={handleDownloadPDF} 
                 handleBulkUploadClick={handleBulkUploadClick} 

@@ -27,3 +27,12 @@ export const adminOrTeacherOnly = (req, res, next) => {
     .status(403)
     .json({ message: "Access denied. Admins or Teachers only." });
 };
+
+export const authorize = (...roles) => {
+  return (req, res, next) => {
+    if (!req.user || !roles.includes(req.user.role)) {
+      return res.status(403).json({ message: "Access denied: Unauthorized role" });
+    }
+    next();
+  };
+};

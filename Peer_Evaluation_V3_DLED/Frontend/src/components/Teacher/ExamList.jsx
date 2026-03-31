@@ -3,7 +3,7 @@ import React from 'react';
 import { FaEdit, FaDownload, FaUpload, FaPaperPlane, FaTrashAlt, FaCheck, FaEye, FaFlag, FaChartBar } from 'react-icons/fa';
 import '../../styles/Teacher/ExamList.css';
 
-const ExamList = ({ exams, handleEditClick, handleDownloadPDF, handleBulkUploadClick, handleSendEvaluation, handleFlagEvaluations, handleMarkAsDone, handleDeleteExam, handleViewEvaluations, handleViewResults }) => {
+const ExamList = ({ exams, updateExamStatus, handleEditClick, handleDownloadPDF, handleBulkUploadClick, handleSendEvaluation, handleFlagEvaluations, handleMarkAsDone, handleDeleteExam, handleViewEvaluations, handleViewResults }) => {
   return (
     <div className="exam-list-container">
       <h3 className="exam-list-title">Exams</h3>
@@ -23,6 +23,7 @@ const ExamList = ({ exams, handleEditClick, handleDownloadPDF, handleBulkUploadC
               <th>Total Attendees</th>
               <th>Total Submissions</th>
               <th>Solutions</th>
+              <th>Status</th>
               <th>Actions</th>
             </tr>
           </thead>
@@ -63,6 +64,21 @@ const ExamList = ({ exams, handleEditClick, handleDownloadPDF, handleBulkUploadC
                     )}
                   </td>
                   <td>
+  <span style={{
+    padding: "4px 8px",
+    borderRadius: "8px",
+    color: "#fff",
+    fontSize: "12px",
+    background:
+      exam.status === "Final Approved" ? "#2ecc71" :
+      exam.status === "Sent to TA" ? "#f39c12" :
+      exam.status === "Sent to Teacher" ? "#e74c3c" :
+      "#7f8c8d"
+  }}>
+    {exam.status}
+  </span>
+</td>
+                  <td>
                     <div className="exam-list-actions">
                       {!exam.evaluations_sent && (
                         <>
@@ -74,6 +90,54 @@ const ExamList = ({ exams, handleEditClick, handleDownloadPDF, handleBulkUploadC
                           >
                             <FaEdit style={{ color: ' #006400', fontSize: '1.2rem' }} />
                           </button>
+                          {exam.status === "Peer Reviewed" && (
+  <button
+    onClick={() => updateExamStatus(exam._id, "Sent to TA")}
+    className="exam-action-btn"
+    style={{ border: 'orange 1px solid' }}
+    title="Send to TA"
+  >
+    Send to TA
+  </button>
+)}
+{exam.status === "Sent to TA" && (
+  <>
+    <button
+      onClick={() => updateExamStatus(exam._id, "TA Approved")}
+      className="exam-action-btn"
+      style={{ border: 'green 1px solid' }}
+    >
+      TA Approve
+    </button>
+
+    <button
+      onClick={() => updateExamStatus(exam._id, "Sent to Teacher")}
+      className="exam-action-btn"
+      style={{ border: 'red 1px solid' }}
+    >
+      Escalate
+    </button>
+  </>
+)}
+{exam.status === "Sent to Teacher" && (
+  <>
+    <button
+      onClick={() => updateExamStatus(exam._id, "Final Approved")}
+      className="exam-action-btn"
+      style={{ border: 'green 1px solid' }}
+    >
+      Approve
+    </button>
+
+    <button
+      onClick={() => updateExamStatus(exam._id, "Rejected")}
+      className="exam-action-btn"
+      style={{ border: 'red 1px solid' }}
+    >
+      Reject
+    </button>
+  </>
+)}
                           <button
                             onClick={() => handleDownloadPDF(exam._id)}
                             className="exam-action-btn"
