@@ -1,8 +1,7 @@
 // frontend/src/components/teacher/TeacherDashboard.tsx
 import { useState, useEffect, type JSX } from "react";
 import { useNavigate } from "react-router-dom";
-import { FiMenu, FiHome, FiShield, FiBook, FiEdit, FiLogOut, FiSun, FiMoon,FiAlertCircle,FiCheckCircle } from "react-icons/fi";
-import { motion, AnimatePresence } from "framer-motion";
+import { FiMenu, FiHome, FiShield, FiBook, FiEdit, FiLogOut, FiSun, FiMoon, FiAlertCircle, FiCheckCircle, FiBarChart2 } from "react-icons/fi";import { motion, AnimatePresence } from "framer-motion";
 import TeacherResolvedTickets from "../components/teacher/TeacherResolvedTickets"; 
 import TeacherEscalatedTickets from "../components/teacher/TeacherEscalatedTickets";
 import TeacherHome from "../components/teacher/TeacherHome";
@@ -10,6 +9,7 @@ import TeacherManageRoles from "../components/teacher/ManageRoles";
 import TeacherCourses from "../components/teacher/TeacherCourses";
 import TeacherExams from "../components/teacher/TeacherExams";
 import ChangePassword from "../components/teacher/ChangePassword";
+import Analytics from "../pages/Analytics";
 
 const PORT = import.meta.env.VITE_BACKEND_PORT || 5000;
 
@@ -60,7 +60,7 @@ const ProfileSVG = ({ currentColor }: { currentColor: string }) => (
 );
 
 const TeacherDashboard = () => {
-  const [activePage, setActivePage] = useState("home");
+const [activePage, setActivePage] = useState("analytics");
   const [showSidebar, setShowSidebar] = useState(true);
   const [darkMode, setDarkMode] = useState(false); // State for dark mode
   const [showProfile, setShowProfile] = useState(false);
@@ -107,6 +107,7 @@ const TeacherDashboard = () => {
     exams: <TeacherExams />,
     tickets: <TeacherEscalatedTickets />,
      resolved: <TeacherResolvedTickets />,
+     analytics: <Analytics />,
   };
 
   const icons: Record<string, any> = {
@@ -116,6 +117,7 @@ const TeacherDashboard = () => {
     exams: FiEdit,
      tickets: FiAlertCircle,
      resolved: FiCheckCircle,
+     analytics: FiBarChart2,
   };
 
   return (
@@ -173,8 +175,11 @@ const TeacherDashboard = () => {
                   <Icon className={`transition-all duration-300 ${showSidebar ? "mr-3 text-xl" : "text-3xl"}`} />
                   {showSidebar && (
                     <span className="font-medium whitespace-nowrap">
-                      {key === "roles" ? "Manage Roles" : key.charAt(0).toUpperCase() + key.slice(1)}
-                    </span>
+{key === "roles"
+  ? "Manage Roles"
+  : key === "analytics"
+  ? "Analytics Dashboard"
+  : key.charAt(0).toUpperCase() + key.slice(1)}                    </span>
                   )}
                 </motion.li>
               );
