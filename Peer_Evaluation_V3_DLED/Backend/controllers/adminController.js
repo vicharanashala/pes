@@ -58,17 +58,19 @@ export const addCourse = async (req, res) => {
 
     res.status(200).json({ message: 'Course added successfully!' });
   } catch (error) {
-    res.status(500).json({ message: 'Server error. Please try again later!' });
-  }
+  console.error("Error:", error);
+  res.status(500).json({ message: error.message });
+}
 };
 
 export const getTeachers = async (req, res) => {
   try {
     const teachers = await User.find({ role: 'teacher' }).select('-password');
     res.status(200).json(teachers);
-  } catch (error) {
-    res.status(500).json({ message: 'Server error while fetching teachers!' });
-  }
+  }catch (error) {
+  console.error("Error:", error);
+  res.status(500).json({ message: error.message });
+}
 };
 
 export const getCourses = async (req, res) => {
@@ -76,8 +78,9 @@ export const getCourses = async (req, res) => {
     const courses = await Course.find();
     res.status(200).json(courses);
   } catch (error) {
-    res.status(500).json({ message: 'Server error while fetching courses!' });
-  }
+  console.error("Error:", error);
+  res.status(500).json({ message: error.message });
+}
 };
 
 export const getCourseById = async (req, res) => {
@@ -91,8 +94,9 @@ export const getCourseById = async (req, res) => {
         
         res.json(course);
     } catch (error) {
-        res.status(500).json({ message: 'Internal server error!' });
-    }
+  console.error("Error:", error);
+  res.status(500).json({ message: error.message });
+}
 };
 
 export const updateCourse = async (req, res) => {
@@ -126,8 +130,9 @@ export const updateCourse = async (req, res) => {
 
         res.json({ message: 'Course updated successfully!' });
     } catch (error) {
-        res.status(500).json({ message: 'Internal server error!' });
-    }
+  console.error("Error:", error);
+  res.status(500).json({ message: error.message });
+}
 };
 
 export const getBatches = async (req, res) => {
@@ -138,8 +143,9 @@ export const getBatches = async (req, res) => {
 
     res.status(200).json(batches);
   } catch (error) {
-    res.status(500).json({ message: 'Server error while fetching batches!' });
-  }
+  console.error("Error:", error);
+  res.status(500).json({ message: error.message });
+}
 };
 
 export const addBatch = async (req, res) => {
@@ -170,8 +176,9 @@ export const addBatch = async (req, res) => {
 
     res.status(200).json({ message: 'Batch added successfully!' });
   } catch (error) {
-    res.status(500).json({ message: 'Server error. Please try again later!' });
-  }
+  console.error("Error:", error);
+  res.status(500).json({ message: error.message });
+}
 };
 
 export const getBatchById = async (req, res) => {
@@ -188,8 +195,9 @@ export const getBatchById = async (req, res) => {
     
     res.status(200).json(batch);
   } catch (error) {
-    res.status(500).json({ message: 'Server error!', error: error });
-  }
+  console.error("Error:", error);
+  res.status(500).json({ message: error.message });
+}
 };
 
 export const updateBatch = async (req, res) => {
@@ -232,8 +240,9 @@ export const updateBatch = async (req, res) => {
     
     res.status(200).json({ message: 'Batch updated successfully!' });
   } catch (error) {
-    res.status(500).json({ message: 'Server error!', error: error });
-  }
+  console.error("Error:", error);
+  res.status(500).json({ message: error.message });
+}
 };
 
 export const getDashboardCounts = async (req, res) => {
@@ -252,8 +261,9 @@ export const getDashboardCounts = async (req, res) => {
       students: studentCount,
     });
   } catch (error) {
-    res.status(500).json({ error: 'Internal server error!' });
-  }
+  console.error("Error:", error);
+  res.status(500).json({ message: error.message });
+}
 };
 
 export const deleteCourse = async (req, res) => {
@@ -282,8 +292,9 @@ export const deleteCourse = async (req, res) => {
 
     res.status(200).json({ message: 'Course and associated batches deleted successfully!' });
   } catch (error) {
-    res.status(500).json({ message: 'Server error. Please try again later!' });
-  }
+  console.error("Error:", error);
+  res.status(500).json({ message: error.message });
+}
 };
 
 export const deleteBatch = async (req, res) => {
@@ -302,6 +313,7 @@ export const deleteBatch = async (req, res) => {
 
     res.status(200).json({ message: 'Batch deleted successfully!' });
   } catch (error) {
-    res.status(500).json({ message: 'Server error while deleting batch!' });
-  }
+  console.error("Error:", error);
+  res.status(500).json({ message: error.message });
+}
 };

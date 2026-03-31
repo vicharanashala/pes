@@ -55,8 +55,9 @@ export const getStudentDashboardStats = async (req, res) => {
       activeExams
     });
   } catch (error) {
-    res.status(500).json({ message: 'Failed to fetch dashboard stats' });
-  }
+  console.error("Error:", error);
+  res.status(500).json({ message: error.message });
+}
 };
 
 export const getEnrolledCourses = async (req, res) => {
@@ -80,8 +81,9 @@ export const getEnrolledCourses = async (req, res) => {
 
     res.json(result);
   } catch (error) {
-    res.status(500).json({ message: 'Failed to fetch enrolled courses' });
-  }
+  console.error("Error:", error);
+  res.status(500).json({ message: error.message });
+}
 };
 
 export const getAvailableCourses = async (req, res) => {
@@ -89,8 +91,9 @@ export const getAvailableCourses = async (req, res) => {
     const courses = await Course.find({});
     res.json(courses);
   } catch (error) {
-    res.status(500).json({ message: 'Failed to fetch available courses' });
-  }
+  console.error("Error:", error);
+  res.status(500).json({ message: error.message });
+}
 };
 
 export const getBatchesForCourse = async (req, res) => {
@@ -99,8 +102,9 @@ export const getBatchesForCourse = async (req, res) => {
     const batches = await Batch.find({ course: courseId });
     res.json(batches);
   } catch (error) {
-    res.status(500).json({ message: 'Failed to fetch batches for course' });
-  }
+  console.error("Error:", error);
+  res.status(500).json({ message: error.message });
+}
 };
 
 export const requestEnrollment = async (req, res) => {
@@ -144,8 +148,9 @@ export const requestEnrollment = async (req, res) => {
     await newEnrollment.save();
     res.status(200).json({ message: 'Enrollment request submitted successfully!' });
   } catch (error) {
-    res.status(500).json({ message: 'Failed to request enrollment!' });
-  }
+  console.error("Error:", error);
+  res.status(500).json({ message: error.message });
+}
 };
 
 export const getEnrolledBatches = async (req, res) => {
@@ -161,9 +166,10 @@ export const getEnrolledBatches = async (req, res) => {
       courseId: e.course._id,
     }));
     res.json(result);
-  } catch (err) {
-    res.status(500).json({ message: 'Failed to fetch batches' });
-  }
+  } catch (error) {
+  console.error("Error:", error);
+  res.status(500).json({ message: error.message });
+}
 };
 
 export const getAllExamsForStudent = async (req, res) => {
@@ -178,9 +184,10 @@ export const getAllExamsForStudent = async (req, res) => {
     filter.completed = false;
     const exams = await Examination.find(filter);
     res.json(exams);
-  } catch (err) {
-    res.status(500).json({ message: 'Failed to fetch exams' });
-  }
+  } catch (error) {
+  console.error("Error:", error);
+  res.status(500).json({ message: error.message });
+}
 };
 
 export const getCompletedExams = async (req, res) => {
@@ -243,8 +250,9 @@ export const getCompletedExams = async (req, res) => {
 
     res.status(200).json(examsWithMarks);
   } catch (error) {
-    res.status(500).json({ message: 'Failed to fetch completed exams' });
-  }
+  console.error("Error:", error);
+  res.status(500).json({ message: error.message });
+}
 };
 
 export const uploadExamDocument = async (req, res) => {
@@ -349,77 +357,115 @@ export const getEvaluationsByBatchAndExam = async (req, res) => {
       const document = evaluation.document;
 
       return {
-        evaluationId: evaluation._id,
-        examId: exam._id,
-        examName: exam.name,
-        examDate: exam.date,
-        examTime: exam.time,
-        examDuration: exam.duration,
-        examTotalMarks: exam.totalMarks,
-        exam_number_of_Questions: exam.number_of_questions,
-        exam_solutions: exam.solutions,
-        batchId: batchCourseMap[exam._id]?.batchId,
-        courseName: batchCourseMap[exam._id]?.courseName,
-        documentId: document._id,
-        documentUniqueId: document.uniqueId,
-        documentPath: document.documentPath,
-        documentUploadedOn: document.uploadedOn,
-        feedback: evaluation.feedback,
-        score: evaluation.score,
-        ticket: evaluation.ticket,
-        deadline: evaluation.deadline,
-        status: evaluation.eval_status,
-      };
+  evaluationId: evaluation._id,
+  examId: exam._id,
+  examName: exam.name,
+  examDate: exam.date,
+  examTime: exam.time,
+  examDuration: exam.duration,
+  examTotalMarks: exam.totalMarks,
+  exam_number_of_Questions: exam.number_of_questions,
+  exam_solutions: exam.solutions,
+  batchId: batchCourseMap[exam._id]?.batchId,
+  courseName: batchCourseMap[exam._id]?.courseName,
+  documentId: document._id,
+  documentUniqueId: document.uniqueId,
+  documentPath: document.documentPath,
+  documentUploadedOn: document.uploadedOn,
+  feedback: evaluation.feedback,
+  score: evaluation.score,
+  ticket: evaluation.ticket,
+  deadline: evaluation.deadline,
+
+ 
+  status: evaluation.eval_status,
+
+  
+  workflowStatus: evaluation.status,
+  escalatedTo: evaluation.escalatedTo,
+};
     });
 
     res.status(200).json(formattedEvaluations);
   } catch (error) {
-    res.status(500).json({ message: 'Failed to fetch evaluations!' });
-  }
+  console.error("Error:", error);
+  res.status(500).json({ message: error.message });
+}
 };
 
 export const submitEvaluation = async (req, res) => {
   try {
     const { evaluationId, examId, marks, feedback } = req.body;
 
+    // ✅ VALIDATION
     if (!examId || !Array.isArray(marks) || !Array.isArray(feedback)) {
       return res.status(400).json({ message: "Invalid input data." });
     }
 
     if (marks.length !== feedback.length) {
-      return res.status(400).json({ message: "Marks and feedback arrays must have the same length." });
+      return res.status(400).json({
+        message: "Marks and feedback arrays must have the same length.",
+      });
     }
 
+    // ✅ TOTAL MARKS
     const totalMarks = marks.reduce((sum, mark) => sum + mark, 0);
 
+    // ✅ CHECK EXAM
     const exam = await Examination.findById(examId);
     if (!exam) {
       return res.status(404).json({ message: "Exam not found!" });
     }
 
     if (totalMarks > exam.totalMarks) {
-      return res.status(400).json({ message: `Total marks (${totalMarks}) exceed the allowed maximum (${exam.totalMarks}).` });
+      return res.status(400).json({
+        message: `Total marks (${totalMarks}) exceed max (${exam.totalMarks}).`,
+      });
     }
 
-    const evaluation = await PeerEvaluation.findById({
-      _id: evaluationId,
-    });
+    // ✅ FIND EVALUATION
+    const evaluation = await PeerEvaluation.findById(evaluationId);
 
     if (!evaluation) {
       return res.status(404).json({ message: "Evaluation not found!" });
     }
 
+    // ✅ UPDATE BASIC FIELDS
     evaluation.score = marks;
     evaluation.feedback = feedback;
     evaluation.evaluated_on = new Date();
-    evaluation.eval_status = 'completed';
+    evaluation.eval_status = "completed";
     evaluation.evaluated_by = req.user._id;
 
+    // 🔥 ANOMALY LOGIC (IMPORTANT FIX)
+    const avgScore = totalMarks / marks.length;
+
+    const isFlagged = avgScore > 85 || avgScore < 20;
+
+    evaluation.isFlagged = isFlagged; // ✅ NEW FIELD
+
+    // 🔥 WORKFLOW LOGIC
+    if (isFlagged) {
+      evaluation.status = "Sent to TA";
+      evaluation.escalatedTo = "TA";
+    } else {
+      evaluation.status = "Final Approved";
+      evaluation.escalatedTo = null;
+    }
+
+    // ✅ SAVE
     await evaluation.save();
 
-    res.status(200).json({ message: "Evaluation submitted successfully!" });
+    // ✅ RESPONSE
+    res.status(200).json({
+      message: "Evaluation submitted successfully!",
+      workflowStatus: evaluation.status,
+      isFlagged: evaluation.isFlagged, // 👈 useful for frontend
+    });
+
   } catch (error) {
-    res.status(500).json({ message: "Failed to submit evaluation!" });
+    console.error("Error:", error);
+    res.status(500).json({ message: error.message });
   }
 };
 
@@ -440,8 +486,9 @@ export const getResultsBatches = async (req, res) => {
     
     res.json(batches);
   } catch (error) {
-    res.status(500).json({ message: 'Failed to fetch batches!' });
-  }
+  console.error("Error:", error);
+  res.status(500).json({ message: error.message });
+}
 };
 
 export const getResultsBatchExams = async (req, res) => {
@@ -468,8 +515,9 @@ export const getResultsBatchExams = async (req, res) => {
     
     res.json(exams);
   } catch (error) {
-    res.status(500).json({ message: 'Failed to fetch exams!' });
-  }
+  console.error("Error:", error);
+  res.status(500).json({ message: error.message });
+}
 };
 
 export const getPeerResultsEvaluations = async (req, res) => {
@@ -506,8 +554,9 @@ export const getPeerResultsEvaluations = async (req, res) => {
 
     res.json(evaluationsWithTickets);
   } catch (error) {
-    res.status(500).json({ message: 'Failed to fetch peer evaluations.' });
-  }
+  console.error("Error:", error);
+  res.status(500).json({ message: error.message });
+}
 };
 
 export const raiseTicket = async (req, res) => {
@@ -546,6 +595,7 @@ export const raiseTicket = async (req, res) => {
 
     res.status(200).json({ message: 'Ticket raised successfully!' });
   } catch (error) {
-    res.status(500).json({ message: 'Failed to raise ticket.' });
-  }
+  console.error("Error:", error);
+  res.status(500).json({ message: error.message });
+}
 };

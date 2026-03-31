@@ -64,10 +64,7 @@ export const assignTA = async (req, res) => {
       return res.status(404).json({ message: 'Batch not found.' });
     }
 
-    const isEnrolled = await Enrollment.exists({ student: user._id, batch: batch._id });
-    if (isEnrolled) {
-      return res.status(400).json({ message: 'Student is enrolled in this batch and cannot be assigned as TA.' });
-    }
+    
 
     const isAlreadyTA = await TA.exists({ userId: user._id, batch: batch._id });
     if (isAlreadyTA) {
@@ -209,14 +206,16 @@ export const studentsEnroll = async (req, res) => {
     .on('end', async () => {
         for (const student of students) {
           if (!student.name || !student.email) {
-            return res.status(400).json({ message: `Missing name or email for one of the student.` });
-          }
+  console.log("Skipping row: Missing name/email", student);
+  continue;
+}
 
-          const emailIsValid = emailValidator.validate(student.email);
-      
-          if (!emailIsValid) {
-            return res.status(400).json({ message: 'Email address does not exist or is invalid for one of the student.' });
-          }
+const emailIsValid = emailValidator.validate(student.email);
+
+if (!emailIsValid) {
+  console.log("Skipping row: Invalid email", student.email);
+  continue;
+}
 
           let user = await User.findOne({ email: student.email });
 

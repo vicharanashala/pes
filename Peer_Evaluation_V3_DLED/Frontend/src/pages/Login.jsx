@@ -25,6 +25,8 @@ export default function Login() {
 
             const data = await response.json();
 
+            console.log("LOGIN RESPONSE:", data);
+
             if (response.ok) {
                 localStorage.setItem('userInfo', JSON.stringify(data));
                 localStorage.setItem('token', data.token);

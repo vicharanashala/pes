@@ -7,51 +7,57 @@ import { Course } from '../models/Course.js';
 import { UIDMap } from '../models/UIDMap.js';
 import { TA } from '../models/TA.js';
 import { PeerEvaluation } from '../models/PeerEvaluation.js';
+import mongoose from "mongoose";
 
 
 export const getMyTABatches = async (req, res) => {
   try {
     const taUserId = req.user._id;
 
-    const taAssignments = await TA.find({ userId: taUserId });
+    const taAssignments = await TA.find({ userId: taUserId })
+      .populate({
+        path: "batch",
+        populate: [
+          { path: "course" },
+          { path: "instructor", model: "User" }
+        ]
+      });
+
     if (!taAssignments.length) {
-      return res.status(404).json({ message: 'No batch assigned to you as TA.' });
+      return res.status(404).json({ message: "No batch assigned to you as TA." });
     }
 
-    const results = await Promise.all(
-      taAssignments.map(async (ta) => {
-        const batch = await Batch.findById(ta.batch);
-        if (!batch) return null;
-        const course = await Course.findById(batch.course);
-        const instructor = await User.findById(batch.instructor);
+    const results = taAssignments.map((ta) => {
+      const batch = ta.batch;
+      if (!batch) return null;
 
-        return {
-          course_id: course?._id || '',
-          courseName: course?.courseName || '',
-          courseId: course?.courseId || '',
-          batchId: batch.batchId,
-          batch_id: batch._id,
-          instructorName: instructor?.name || '',
-          instructor_id: instructor?._id || '',
-        };
-      })
-    );
+      return {
+        course_id: batch.course?._id || "",
+        courseName: batch.course?.courseName || "",
+        courseId: batch.course?.courseId || "",
+        batchId: batch.batchId,
+        batch_id: batch._id,
+        instructorName: batch.instructor?.name || "",
+        instructor_id: batch.instructor?._id || "",
+      };
+    }).filter(Boolean);
 
-    const filteredResults = results.filter(Boolean);
+    res.json(results);
 
-    if (!filteredResults.length) {
-      return res.status(404).json({ message: 'No valid batch assignments found.' });
-    }
-
-    res.json(filteredResults);
-  } catch (err) {
-    res.status(500).json({ message: 'Failed to fetch TA batch info.' });
-  }
+  } catch (error) {
+  console.error(error); 
+  res.status(500).json({ message: error.message });
+}
 };
 
 export const getPendingEnrollments = async (req, res) => {
   try {
     const { batchId } = req.params;
+
+     if (!mongoose.Types.ObjectId.isValid(batchId)) {
+      return res.status(400).json({ message: "Invalid batch ID" });
+    }
+
     const enrollments = await Enrollment.find({ batch: batchId, status: "pending" })
       .populate("student", "name email");
 
@@ -61,13 +67,18 @@ export const getPendingEnrollments = async (req, res) => {
 
     res.status(200).json(enrollments);
   } catch (error) {
-    res.status(500).json({ message: "Failed to fetch pending enrollments!" });
-  }
+  console.error(error); // optional but recommended
+  res.status(500).json({ message: error.message });
+}
 };
 
 export const acceptEnrollment = async (req, res) => {
   try {
     const { enrollmentId } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(enrollmentId)) {
+  return res.status(400).json({ message: "Invalid enrollment ID" });
+}
 
     const enrollment = await Enrollment.findById(enrollmentId);
     if (!enrollment) {
@@ -78,14 +89,19 @@ export const acceptEnrollment = async (req, res) => {
     await enrollment.save();
 
     res.status(200).json({ message: "Enrollment accepted successfully!" });
-  } catch (error) {
-    res.status(500).json({ message: "Failed to accept enrollment!" });
-  }
+  }catch (error) {
+  console.error(error); 
+  res.status(500).json({ message: error.message });
+}
 };
 
 export const declineEnrollment = async (req, res) => {
   try {
     const { enrollmentId } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(enrollmentId)) {
+  return res.status(400).json({ message: "Invalid enrollment ID" });
+}
 
     const enrollment = await Enrollment.findByIdAndDelete(enrollmentId);
     if (!enrollment) {
@@ -93,13 +109,18 @@ export const declineEnrollment = async (req, res) => {
     }
     res.status(200).json({ message: "Enrollment declined successfully!" });
   } catch (error) {
-    res.status(500).json({ message: "Failed to decline enrollment!" });
-  }
+  console.error(error); 
+  res.status(500).json({ message: error.message });
+}
 };
 
 export const getFlaggedEvaluations = async (req, res) => {
   try {
     const { batchId } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(batchId)) {
+  return res.status(400).json({ message: "Invalid batch ID" });
+}
     if (!batchId) {
       return res.status(400).json({ message: "Batch ID is required!" });
     }
@@ -135,8 +156,9 @@ export const getFlaggedEvaluations = async (req, res) => {
 
     res.status(200).json(groupedEvaluations);
   } catch (error) {
-    res.status(500).json({ error: "Failed to fetch flagged evaluations." });
-  }
+  console.error(error); 
+  res.status(500).json({ message: error.message });
+}
 };
 
 export const updateFlaggedEvaluation = async (req, res) => {
@@ -156,8 +178,9 @@ export const updateFlaggedEvaluation = async (req, res) => {
     
     res.status(200).json({ message: "Evaluation updated successfully!" });
   } catch (error) {
-    res.status(500).json({ message: "Failed to update flagged evaluation!" });
-  }
+  console.error(error); 
+  res.status(500).json({ message: error.message });
+}
 };
 
 export const removeFlaggedEvaluation = async (req, res) => {
@@ -176,8 +199,9 @@ export const removeFlaggedEvaluation = async (req, res) => {
 
     res.status(200).json({ message: "Evaluation rejected and unflagged successfully!" });
   } catch (error) {
-    res.status(500).json({ message: "Failed to reject evaluation!" });
-  }
+  console.error(error); 
+  res.status(500).json({ message: error.message });
+}
 };
 
 export const taFlagEvaluation = async (req, res) => {
@@ -197,5 +221,99 @@ export const taFlagEvaluation = async (req, res) => {
     res.status(200).json({ message: "Evaluation flagged to teacher successfully!" });
   } catch (error) {
     res.status(500).json({ message: "Failed to flag evaluation!" });
+  }
+};
+
+export const reviewByTA = async (req, res) => {
+  try {
+    const { evaluationId, action } = req.body;
+
+    if (!mongoose.Types.ObjectId.isValid(evaluationId)) {
+  return res.status(400).json({ message: "Invalid evaluation ID" });
+}
+
+    const evaluation = await PeerEvaluation.findById(evaluationId);
+
+    if (!evaluation) {
+      return res.status(404).json({ message: "Evaluation not found!" });
+    }
+
+    // ✅ Only allow if sent to TA
+    if (evaluation.status !== "Sent to TA") {
+      return res.status(400).json({
+        message: "This evaluation is not pending TA review"
+      });
+    }
+
+    // ✅ APPROVE
+    if (action === "approve") {
+      evaluation.status = "Final Approved";
+      evaluation.escalatedTo = null;
+    }
+
+    // ⚠️ ESCALATE TO TEACHER
+    else if (action === "escalate") {
+      evaluation.status = "Sent to Teacher";
+      evaluation.escalatedTo = "Teacher";
+    }
+
+    else {
+      return res.status(400).json({ message: "Invalid action!" });
+    }
+
+    await evaluation.save();
+
+    res.status(200).json({
+      message: "TA review completed",
+      workflowStatus: evaluation.status
+    });
+
+  } catch (error) {
+  console.error(error); 
+  res.status(500).json({ message: error.message });
+}
+};
+export const taReviewEvaluation = async (req, res) => {
+  try {
+    const { evaluationId, action } = req.body;
+
+    if (!evaluationId || !action) {
+      return res.status(400).json({ message: "Missing fields!" });
+    }
+
+    const evaluation = await PeerEvaluation.findById(evaluationId);
+
+    if (!evaluation) {
+      return res.status(404).json({ message: "Evaluation not found!" });
+    }
+
+    if (evaluation.status !== "Sent to TA") {
+      return res.status(400).json({
+        message: "This evaluation is not pending TA review.",
+      });
+    }
+
+    if (action === "approve") {
+      evaluation.status = "TA Approved";
+      evaluation.escalatedTo = null;
+    } 
+    else if (action === "escalate") {
+      evaluation.status = "Sent to Teacher";
+      evaluation.escalatedTo = "Teacher";
+    } 
+    else {
+      return res.status(400).json({ message: "Invalid action!" });
+    }
+
+    await evaluation.save();
+
+    res.status(200).json({
+      message: `TA action (${action}) completed successfully`,
+      status: evaluation.status,
+    });
+
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: error.message });
   }
 };
