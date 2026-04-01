@@ -111,7 +111,7 @@ async function seedPeerEvaluationData() {
   console.log("Connected to MongoDB");
 
   const now = new Date();
-  const threeDaysAgo = new Date(now.getTime() - 3 * 24 * 60 * 60 * 1000);
+  const thirtyDaysFromNow = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
   const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
   const thirtyDaysLater = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
 
@@ -145,7 +145,7 @@ async function seedPeerEvaluationData() {
     code: courseCode,
     startDate: thirtyDaysAgo,
     endDate: thirtyDaysLater,
-    evaluationDeadline: threeDaysAgo,
+    evaluationDeadline: thirtyDaysFromNow,
     ta: [],
   });
 
