@@ -53,7 +53,9 @@ export const getEvaluationResults = async (
     const resultsMap: Record<string, any> = {};
 
     evaluations.forEach((ev) => {
-      const examKey = ev.exam?._id?.toString() || "unknown";
+      if (!ev.exam) return;
+
+      const examKey = ev.exam._id.toString();
 
       if (!resultsMap[examKey]) {
         resultsMap[examKey] = {
@@ -64,21 +66,31 @@ export const getEvaluationResults = async (
         };
       }
 
-      const evaluator =
-        typeof ev.evaluator === "object" && "name" in ev.evaluator
-          ? {
-              _id: ev.evaluator._id.toString(),
-              name: (ev.evaluator as unknown as IUser).name,
-            }
-          : {
-              _id: ev.evaluator?.toString() || "unknown",
-              name: "Unknown",
-            };
+      let evaluatorName = "Unknown";
+      let evaluatorId = "unknown";
 
-      resultsMap[examKey].marksList.push(ev.marks);
-      resultsMap[examKey].feedbackList.push(ev.feedback);
-      resultsMap[examKey].evaluators.push(evaluator);
+      if (ev.evaluator) {
+        try {
+          if (typeof ev.evaluator === "object" && ev.evaluator) {
+            evaluatorId = (ev.evaluator as any)._id ? (ev.evaluator as any)._id.toString() : "unknown";
+            evaluatorName = (ev.evaluator as any).name || "Unknown";
+          } else {
+            evaluatorId = String(ev.evaluator);
+          }
+        } catch (e) {
+          evaluatorId = "unknown";
+        }
+      }
+
+
+      resultsMap[examKey].marksList.push(ev.marks || []);
+      resultsMap[examKey].feedbackList.push(ev.feedback || "");
+      resultsMap[examKey].evaluators.push({
+        _id: evaluatorId,
+        name: evaluatorName,
+      });
     });
+
 
     const results = Object.values(resultsMap).map((group: any) => {
       // Compute total per evaluator

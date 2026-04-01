@@ -1,7 +1,7 @@
 // frontend/src/components/teacher/TeacherDashboard.tsx
 import { useState, useEffect, type JSX } from "react";
 import { useNavigate } from "react-router-dom";
-import { FiMenu, FiHome, FiShield, FiBook, FiEdit, FiLogOut, FiSun, FiMoon,FiAlertCircle,FiCheckCircle } from "react-icons/fi";
+import { FiMenu, FiHome, FiShield, FiBook, FiEdit, FiLogOut, FiSun, FiMoon, FiAlertCircle, FiCheckCircle, FiBell } from "react-icons/fi";
 import { motion, AnimatePresence } from "framer-motion";
 import TeacherResolvedTickets from "../components/teacher/TeacherResolvedTickets"; 
 import TeacherEscalatedTickets from "../components/teacher/TeacherEscalatedTickets";
@@ -68,6 +68,10 @@ const TeacherDashboard = () => {
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
+  const [showNotifications, setShowNotifications] = useState(false);
+  const [notifications, setNotifications] = useState<any[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+
   // Determine which palette to use based on darkMode state
   const currentPalette = darkMode ? darkPalette : lightPalette;
 
@@ -84,6 +88,32 @@ const TeacherDashboard = () => {
       .then(res => res.json())
       .then(data => setProfile(data))
       .catch(() => { });
+      
+    const fetchNotifications = async () => {
+      try {
+        const token = localStorage.getItem("token");
+        if (!token) return;
+
+        const resNotif = await fetch(`http://localhost:${PORT}/api/notifications`, { headers: { Authorization: `Bearer ${token}` } });
+        const genericNotifs = (await resNotif.json()).notifications || [];
+
+        const resTickets = await fetch(`http://localhost:${PORT}/api/teacher/escalated-tickets`, { headers: { Authorization: `Bearer ${token}` } });
+        const tickets = (await resTickets.json()).tickets || [];
+
+        let pending = tickets.filter((t: any) => t.status !== 'resolved').map((t: any) => ({
+          _id: t._id, read: false, message: `Pending Escalated Ticket for Exam ID ${t.exam}`, type: 'task', createdAt: t.createdAt
+        }));
+
+        const all = [...pending, ...genericNotifs];
+        setNotifications(all);
+        setUnreadCount(all.filter((n: any) => !n.read).length);
+      } catch (err) { console.error(err); }
+    };
+    
+    fetchNotifications(); // Initial fetch
+    const intervalId = setInterval(fetchNotifications, 10000); // 10 second polling
+    
+    return () => clearInterval(intervalId); // Cleanup
   }, []);
 
   const toggleDarkMode = () => {
@@ -196,7 +226,62 @@ const TeacherDashboard = () => {
 
       {/* Main Content */}
       <div className="flex-1 relative overflow-y-auto flex justify-center items-start p-4 z-10">
-        <div className="absolute top-4 right-6 z-20">
+        <div className="absolute top-4 right-6 z-20 flex gap-4">
+          {/* Notifications Icon */}
+          <div className="relative">
+              <button
+                  onClick={() => setShowNotifications((p) => !p)}
+                  className="p-2 rounded-full border-2 border-transparent shadow relative"
+                  style={{
+                    backgroundColor: currentPalette["white"],
+                    borderColor: currentPalette["border-soft"],
+                    boxShadow: `0 2px 14px 0 ${currentPalette["shadow-medium"]}`,
+                  }}
+                  title="Notifications"
+              >
+                  <FiBell className="w-8 h-8 p-1" style={{ color: currentPalette["text-dark"] }} />
+                  {unreadCount > 0 && (
+                      <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs w-5 h-5 flex items-center justify-center rounded-full border-2 border-white">
+                          {unreadCount}
+                      </span>
+                  )}
+              </button>
+              <AnimatePresence>
+              {showNotifications && (
+                  <motion.div
+                      initial={{ opacity: 0, y: -10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -10 }}
+                      className="absolute right-0 mt-3 w-80 p-4 rounded-b-3xl shadow-lg z-50 max-h-96 overflow-y-auto"
+                      style={{
+                          backgroundColor: currentPalette['bg-secondary'],
+                          borderTopLeftRadius: 0,
+                          borderTopRightRadius: 0,
+                          boxShadow: `0 4px 14px ${currentPalette['shadow-medium']}`,
+                          color: currentPalette['text-dark'],
+                      }}
+                  >
+                      <div className="flex justify-between items-center mb-2 border-b pb-2" style={{ borderColor: currentPalette['border-soft'] }}>
+                          <h2 className="text-xl font-bold">Notifications</h2>
+                          <button onClick={() => setShowNotifications(false)} className="text-xl px-2 py-1 rounded-full hover:opacity-80" style={{ backgroundColor: 'red', color: 'white' }}>×</button>
+                      </div>
+                      <div className="space-y-3">
+                          {notifications.length === 0 ? (
+                              <p className="text-sm text-center py-4" style={{ color: currentPalette['text-muted'] }}>No new notifications</p>
+                          ) : (
+                              notifications.map((notif, idx) => (
+                                  <div key={notif._id || idx} className="p-3 rounded-lg border-l-4 shadow-sm" style={{ backgroundColor: currentPalette['bg-primary'], borderColor: notif.type === 'task' ? '#800080' : '#FFD700' }}>
+                                      <p className="text-sm">{notif.message}</p>
+                                      {notif.createdAt && <p className="text-xs mt-1" style={{ color: currentPalette['text-muted'] }}>{new Date(notif.createdAt).toLocaleDateString()}</p>}
+                                  </div>
+                              ))
+                          )}
+                      </div>
+                  </motion.div>
+              )}
+              </AnimatePresence>
+          </div>
+
           <button
             onClick={() => setShowProfile((p) => !p)}
             className="p-2 rounded-full border-2 border-transparent shadow"

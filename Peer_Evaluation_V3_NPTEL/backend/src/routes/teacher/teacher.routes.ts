@@ -90,7 +90,7 @@ router.get("/batch/:batchId/ta", authMiddleware, getBatchTA);
 router.get("/students", authMiddleware, getAllStudents);
 router.post("/enroll", authMiddleware, enrollStudents);
 router.get("/batch/:batchId/students", authMiddleware, getBatchStudents2);
-router.get("/ta-candidates/:courseId", authMiddleware, getTaCandidates);
+router.get("/ta-candidates/batch/:batchId", authMiddleware, getTaCandidates);
 // QR Code Uploads
 router.get("/exam/:examId/generate-qrs", authMiddleware, generateQrPdfBundle);
 router.post(

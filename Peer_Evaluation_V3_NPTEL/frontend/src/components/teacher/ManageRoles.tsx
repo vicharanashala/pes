@@ -38,10 +38,11 @@ const ManageRoles = () => {
     if (!selectedBatch) return;
 
     axios
-      .get(`http://localhost:${PORT}/api/teacher/ta-candidates/${selectedCourse}`, {
+      .get(`http://localhost:${PORT}/api/teacher/ta-candidates/batch/${selectedBatch}`, {
         headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
       })
-      .then((res) => setStudents(res.data.students));
+      .then((res) => setStudents(res.data.students))
+      .catch(() => setStudents([]));
 
     axios
       .get(`http://localhost:${PORT}/api/teacher/batch/${selectedBatch}/ta`, {
@@ -49,7 +50,7 @@ const ManageRoles = () => {
       })
       .then((res) => setTAs(res.data.ta || []))
       .catch(() => setTAs([]));
-  }, [selectedCourse]);
+  }, [selectedBatch]);
 
   const handleAssignTA = async () => {
     try {

@@ -5,7 +5,6 @@ import { Batch } from "../../models/Batch.ts";
 import AuthenticatedRequest from "../../middlewares/authMiddleware.ts";
 
 // Create a new exam
-// Create a new exam
 export const createExam = async (
   req: AuthenticatedRequest,
   res: Response,
@@ -22,6 +21,11 @@ export const createExam = async (
       k,
       maxMarks,
     } = req.body;
+
+    if (new Date(startTime) >= new Date(endTime)) {
+      res.status(400).json({ message: "Start time must be before end time" });
+      return;
+    }
 
     if (!req.user?._id) {
       res.status(401).json({ message: "Unauthorized: no user ID in token" });
@@ -49,7 +53,6 @@ export const createExam = async (
     next(error);
   }
 };
-
 
 // Get a single exam
 export const getSingleExam = async (
@@ -82,11 +85,15 @@ export const updateExam = async (
 ): Promise<void> => {
   try {
     const { examId } = req.params;
-    const updates = req.body; // includes optional `k` and maxMarks
+    const updates = req.body;
+    if (updates.startTime && updates.endTime && new Date(updates.startTime) >= new Date(updates.endTime)) {
+      res.status(400).json({ message: "Start time must be before end time" });
+      return;
+    }
     const exam = await Exam.findByIdAndUpdate(examId, updates, { new: true });
 
     if (!exam) {
-      res.status(404).json({ error: "Exam not found" });
+      res.status(400).json({ error: "Exam not found" });
       return;
     }
 
