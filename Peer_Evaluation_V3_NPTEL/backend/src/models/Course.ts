@@ -7,7 +7,8 @@ export interface ICourse extends Document {
   code: string;
   startDate: Date;
   endDate: Date;
-   ta: Types.ObjectId[];
+  evaluationDeadline?: Date;
+  ta: Types.ObjectId[];
 }
 
 const courseSchema = new Schema<ICourse>({
@@ -15,6 +16,7 @@ const courseSchema = new Schema<ICourse>({
   code: { type: String, required: true, unique: true },
   startDate: { type: Date, required: true },
   endDate: { type: Date, required: true },
+  evaluationDeadline: { type: Date },
   ta: [{ type: Schema.Types.ObjectId, ref: "User" }]
 });
 

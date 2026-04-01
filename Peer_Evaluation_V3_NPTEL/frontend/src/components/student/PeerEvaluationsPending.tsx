@@ -12,13 +12,13 @@ type Props = {
 
 interface Evaluation {
   _id: string;
-  exam: {
+  exam?: {
     _id: string;
     title: string;
     numQuestions: number;
     maxMarks: number[];
     questions: string[];
-  };
+  } | null;
   submissionId: string | null;
   pdfUrl: string | null;
   answerKeyUrl?: string | null;
@@ -41,6 +41,7 @@ const PeerEvaluationsPending = ({ darkMode }: Props) => {
   const [marks, setMarks] = useState<(number | '')[]>([]);
   const [feedback, setFeedback] = useState("");
   const [submitStatus, setSubmitStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [markErrors, setMarkErrors] = useState<string[]>([]);
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [answerKeyUrl, setAnswerKeyUrl] = useState<string | null>(null);
@@ -54,6 +55,9 @@ const PeerEvaluationsPending = ({ darkMode }: Props) => {
         const res = await axios.get(`http://localhost:${PORT}/api/student/pending-evaluations`, {
           headers: { Authorization: `Bearer ${token}` },
         });
+
+        console.log("getPendingEvaluations response:", res.data);
+
         setPending(res.data.evaluations || []);
       } catch (err: any) {
         setError(err.response?.data?.error || err.response?.data?.message || "Failed to fetch pending evaluations");
@@ -65,10 +69,13 @@ const PeerEvaluationsPending = ({ darkMode }: Props) => {
   }, []);
 
   const openEvaluation = async (ev: Evaluation) => {
+    if (!ev.exam) return;
+
     setOpenEval(ev);
     setMarks(Array(ev.exam.numQuestions).fill(""));
     setFeedback("");
     setSubmitStatus("idle");
+    setSubmitError(null);
     setMarkErrors(Array(ev.exam.numQuestions).fill(""));
     setPdfUrl(null);
     setAnswerKeyUrl(null);
@@ -109,7 +116,7 @@ const PeerEvaluationsPending = ({ darkMode }: Props) => {
     } else {
       const num = Number(value);
       newMarks[idx] = num;
-      if (openEval && num > openEval.exam.maxMarks[idx]) {
+      if (openEval && openEval.exam && num > openEval.exam.maxMarks[idx]) {
         newErrors[idx] = "Value greater than max marks";
       } else if (num < 0) {
         newErrors[idx] = "Value cannot be negative";
@@ -124,6 +131,7 @@ const PeerEvaluationsPending = ({ darkMode }: Props) => {
   const isSubmitDisabled =
     submitStatus === "submitting" ||
     !openEval ||
+    !openEval.exam ||
     marks.length !== openEval.exam.numQuestions ||
     marks.some(m => m === "" || typeof m !== "number") ||
     markErrors.some(e => e);
@@ -133,6 +141,7 @@ const PeerEvaluationsPending = ({ darkMode }: Props) => {
     setMarks([]);
     setFeedback("");
     setSubmitStatus("idle");
+    setSubmitError(null);
     setMarkErrors([]);
     if (pdfUrl) URL.revokeObjectURL(pdfUrl);
     if (answerKeyUrl) URL.revokeObjectURL(answerKeyUrl);
@@ -145,17 +154,23 @@ const PeerEvaluationsPending = ({ darkMode }: Props) => {
     setSubmitStatus("submitting");
     try {
       const token = localStorage.getItem("token");
-      await axios.post(`http://localhost:${PORT}/api/student/submit-peer-evaluation`, {
+      const payload = {
         evaluationId: openEval._id,
         marks: marks.map(m => m === "" ? 0 : m),
         feedback,
-      }, {
+      };
+      console.log("Submitting evaluation with payload:", payload);
+      const response = await axios.post(`http://localhost:${PORT}/api/student/submit-peer-evaluation`, payload, {
         headers: { Authorization: `Bearer ${token}` },
       });
+      console.log("Submit response:", response.data);
       setSubmitStatus("success");
       setPending(prev => prev.filter(ev => ev._id !== openEval._id));
       handleCloseModal();
-    } catch {
+    } catch (err: any) {
+      const errorMsg = err.response?.data?.error || err.response?.data?.message || err.message || "Failed to submit evaluation";
+      console.error("Submit error:", errorMsg);
+      setSubmitError(errorMsg);
       setSubmitStatus("error");
     }
   };
@@ -180,6 +195,12 @@ const PeerEvaluationsPending = ({ darkMode }: Props) => {
             {error}
           </div>
         </div>
+      ) : pending.length === 0 ? (
+        <div className="flex flex-col items-center">
+          <div className="rounded-2xl shadow p-6 text-lg font-semibold bg-opacity-50">
+            No pending evaluations found.
+          </div>
+        </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {pending.map((ev, i) => (
@@ -189,17 +210,18 @@ const PeerEvaluationsPending = ({ darkMode }: Props) => {
               </div>
               <div>
                 <div className="font-semibold text-xl mb-2 flex items-center gap-2">
-                  <BsStars className="text-blue-400" /> {ev.exam.title}
+                  <BsStars className="text-blue-400" /> {ev.exam?.title || "Untitled Exam"}
                 </div>
                 <div className="mb-2">
-                  <span className="font-medium">Questions:</span> {ev.exam.numQuestions}
+                  <span className="font-medium">Questions:</span> {ev.exam?.numQuestions ?? 0}
                 </div>
               </div>
               <button
-                className="mt-2 bg-gradient-to-r from-blue-400 to-purple-400 text-white px-4 py-2 rounded-xl hover:from-blue-500 hover:to-purple-500 transition font-bold shadow"
+                className="mt-2 bg-gradient-to-r from-blue-400 to-purple-400 text-white px-4 py-2 rounded-xl hover:from-blue-500 hover:to-purple-500 transition font-bold shadow disabled:opacity-50 disabled:cursor-not-allowed"
                 onClick={() => openEvaluation(ev)}
+                disabled={!ev.exam}
               >
-                Start Evaluation
+                Submit Evaluation
               </button>
             </div>
           ))}
@@ -229,49 +251,65 @@ const PeerEvaluationsPending = ({ darkMode }: Props) => {
             </div>
 
             <div className="w-2/5 space-y-4">
-              <h3 className="text-2xl font-bold text-indigo-500">Evaluate: {openEval.exam.title}</h3>
-              {Array.from({ length: openEval.exam.numQuestions }).map((_, idx) => (
-                <div key={idx} className="space-y-1">
-                  <label className="block font-medium">Q{idx + 1} (Max: {openEval.exam.maxMarks[idx]})</label>
-                  <input
-                    type="number"
-                    className="w-full px-4 py-2 border rounded-xl bg-white text-black"
-                    value={marks[idx]}
-                    onChange={(e) => handleMarkChange(idx, e.target.value)}
-                    placeholder="Enter marks"
-                    min={0}
-                    max={openEval.exam.maxMarks[idx]}
-                  />
-                  {markErrors[idx] && (
-                    <p className="text-red-500 text-sm">{markErrors[idx]}</p>
+              {openEval.exam && (
+                <>
+                  {submitError && (
+                    <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-xl">
+                      <p className="font-semibold">Error</p>
+                      <p className="text-sm">{submitError}</p>
+                    </div>
                   )}
-                </div>
-              ))}
-              <div className="space-y-1">
-                <label className="block font-medium">Feedback</label>
-                <textarea
-                  className={`w-full px-4 py-2 border rounded-xl resize-none focus:outline-none focus:ring-2 focus:ring-indigo-400 transition-colors ${darkMode ? 'bg-gray-800 text-white border-gray-600 placeholder-gray-400' : 'bg-white text-black border-gray-300 placeholder-gray-500'}`}
-                  value={feedback}
-                  onChange={(e) => setFeedback(e.target.value)}
-                  placeholder="Write feedback for your peer"
-                  rows={4}
-                />
-              </div>
-              <div className="flex flex-wrap gap-4 justify-end mt-6">
-                <button
-                  onClick={handleCloseModal}
-                  className="bg-gray-300 text-gray-800 px-4 py-2 rounded-xl text-sm font-semibold"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleSubmit}
-                  disabled={isSubmitDisabled}
-                  className={`px-4 py-2 rounded-xl text-sm font-semibold text-white flex items-center gap-2 ${isSubmitDisabled ? 'bg-indigo-300 cursor-not-allowed' : 'bg-indigo-600 hover:bg-indigo-700'}`}
-                >
-                  <FaRegPaperPlane /> Submit Evaluation
-                </button>
-              </div>
+                  {submitStatus === "success" && (
+                    <div className="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded-xl">
+                      <p className="font-semibold">Success!</p>
+                      <p className="text-sm">Your evaluation has been submitted successfully!</p>
+                    </div>
+                  )}
+                  <h3 className="text-2xl font-bold text-indigo-500">Evaluate: {openEval.exam.title}</h3>
+                  {Array.from({ length: openEval.exam.numQuestions }).map((_, idx) => (
+                    <div key={idx} className="space-y-1">
+                      <label className="block font-medium">Q{idx + 1} (Max: {openEval.exam!.maxMarks[idx]})</label>
+                      <input
+                        type="number"
+                        className="w-full px-4 py-2 border rounded-xl bg-white text-black"
+                        value={marks[idx]}
+                        onChange={(e) => handleMarkChange(idx, e.target.value)}
+                        placeholder="Enter marks"
+                        min={0}
+                        max={openEval.exam!.maxMarks[idx]}
+                      />
+                      {markErrors[idx] && (
+                        <p className="text-red-500 text-sm">{markErrors[idx]}</p>
+                      )}
+                    </div>
+                  ))}
+                  <div className="space-y-1">
+                    <label className="block font-medium">Feedback</label>
+                    <textarea
+                      className={`w-full px-4 py-2 border rounded-xl resize-none focus:outline-none focus:ring-2 focus:ring-indigo-400 transition-colors ${darkMode ? 'bg-gray-800 text-white border-gray-600 placeholder-gray-400' : 'bg-white text-black border-gray-300 placeholder-gray-500'}`}
+                      value={feedback}
+                      onChange={(e) => setFeedback(e.target.value)}
+                      placeholder="Write feedback for your peer"
+                      rows={4}
+                    />
+                  </div>
+                  <div className="flex flex-wrap gap-4 justify-end mt-6">
+                    <button
+                      onClick={handleCloseModal}
+                      className="bg-gray-300 text-gray-800 px-4 py-2 rounded-xl text-sm font-semibold"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      onClick={handleSubmit}
+                      disabled={isSubmitDisabled}
+                      className={`px-4 py-2 rounded-xl text-sm font-semibold text-white flex items-center gap-2 ${isSubmitDisabled ? 'bg-indigo-300 cursor-not-allowed' : 'bg-indigo-600 hover:bg-indigo-700'}`}
+                    >
+                      <FaRegPaperPlane /> Submit Evaluation
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
           </div>
         </div>
