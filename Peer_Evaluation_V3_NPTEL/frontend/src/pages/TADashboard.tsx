@@ -14,6 +14,7 @@ import {
   FiX, // For decline icon
   FiClipboard, // For unchecked evals icon
   FiFileText,
+  FiBell, // For notifications icon
 } from "react-icons/fi";
 import { motion, AnimatePresence } from "framer-motion"; // For advanced animations
 import UncheckedEvaluations from "../components/TA/UncheckedEvaluations";
@@ -159,6 +160,10 @@ const TADashboard = ({ onLogout }: { onLogout?: () => void }) => {
   >([]);
   const [taProfile, setTaProfile] = useState<TAProfile | null>(null);
 
+  const [showNotifications, setShowNotifications] = useState(false);
+  const [notifications, setNotifications] = useState<any[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+
   // Memoize token to prevent constant re-creation
   const token = useMemo(() => localStorage.getItem("token"), []);
   
@@ -285,6 +290,28 @@ const TADashboard = ({ onLogout }: { onLogout?: () => void }) => {
     }
   }, [token]);
 
+  const fetchNotifications = useCallback(async () => {
+    try {
+      if(!token) return;
+      const resNotif = await fetch(`http://localhost:${PORT}/api/notifications`, { headers: { Authorization: `Bearer ${token}` } });
+      const notifData = await resNotif.json();
+      const genericNotifs = notifData.notifications || [];
+
+      const resUnchecked = await fetch(`http://localhost:${PORT}/api/ta/evaluations/unchecked`, { headers: { Authorization: `Bearer ${token}` } });
+      let pending: any[] = [];
+      if (resUnchecked.ok) {
+        const uncheckedData = await resUnchecked.json();
+        pending = (uncheckedData.evaluations || []).map((e: any) => ({
+          _id: e._id, read: false, message: `Pending unchecked evaluation for student ${e.student?.name || 'Unknown'}`, type: 'task', createdAt: e.createdAt
+        }));
+      }
+
+      const all = [...pending, ...genericNotifs];
+      setNotifications(all);
+      setUnreadCount(all.filter((n: any) => !n.read).length);
+    } catch (err) { console.error("Error fetching notifications:", err); }
+  }, [token]);
+
   // Add a function to clear error messages when switching pages
   useEffect(() => {
     setError(null);
@@ -296,7 +323,12 @@ const TADashboard = ({ onLogout }: { onLogout?: () => void }) => {
     fetchTAProfile();
     fetchStudentTickets();
     fetchPendingEnrollments();
-  }, [fetchTAProfile, fetchStudentTickets, fetchPendingEnrollments]);
+    fetchNotifications(); // Initial fetch
+    
+    const intervalId = setInterval(fetchNotifications, 10000); // 10 second polling
+    
+    return () => clearInterval(intervalId); // Cleanup
+  }, [fetchTAProfile, fetchStudentTickets, fetchPendingEnrollments, fetchNotifications]);
 
   const handleDownloadTranscript = useCallback(async (ticket: StudentTicket) => {
     try {
@@ -1422,6 +1454,58 @@ const TADashboard = ({ onLogout }: { onLogout?: () => void }) => {
 
       {/* Main Content */}
       <div className="flex-1 relative overflow-y-auto p-4 flex flex-col z-10">
+        <div className="absolute top-4 right-6 z-20 flex gap-4">
+          {/* Notifications Icon */}
+          <div className="relative">
+              <button
+                  onClick={() => setShowNotifications((p) => !p)}
+                  className="h-12 w-12 rounded-full flex items-center justify-center shadow-md border-2 relative"
+                  style={{ backgroundColor: currentPalette['accent-lilac'], color: currentPalette.white, borderColor: currentPalette['accent-purple'] }}
+                  title="Notifications"
+              >
+                  <FiBell className="w-6 h-6 p-0" style={{ color: currentPalette["text-dark"] }} />
+                  {unreadCount > 0 && (
+                      <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs w-5 h-5 flex items-center justify-center rounded-full border-2 border-white">
+                          {unreadCount}
+                      </span>
+                  )}
+              </button>
+              <AnimatePresence>
+              {showNotifications && (
+                  <motion.div
+                      initial={{ opacity: 0, y: -10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -10 }}
+                      className="absolute right-0 mt-3 w-80 p-4 rounded-b-3xl shadow-lg z-50 max-h-96 overflow-y-auto"
+                      style={{
+                          backgroundColor: currentPalette['bg-secondary'],
+                          borderTopLeftRadius: 0,
+                          borderTopRightRadius: 0,
+                          boxShadow: `0 4px 14px ${currentPalette['shadow-medium']}`,
+                          color: currentPalette['text-dark'],
+                      }}
+                  >
+                      <div className="flex justify-between items-center mb-2 border-b pb-2" style={{ borderColor: currentPalette['border-soft'] }}>
+                          <h2 className="text-xl font-bold">Notifications</h2>
+                          <button onClick={() => setShowNotifications(false)} className="text-xl px-2 py-1 rounded-full hover:opacity-80 transition-opacity" style={{ backgroundColor: currentPalette['accent-pink'], color: currentPalette.white }}>×</button>
+                      </div>
+                      <div className="space-y-3">
+                          {notifications.length === 0 ? (
+                              <p className="text-sm text-center py-4" style={{ color: currentPalette['text-muted'] }}>No new notifications</p>
+                          ) : (
+                              notifications.map((notif, idx) => (
+                                  <div key={notif._id || idx} className="p-3 rounded-lg border-l-4 shadow-sm" style={{ backgroundColor: currentPalette['bg-primary'], borderColor: notif.type === 'task' ? currentPalette['accent-purple'] : currentPalette['accent-bright-yellow'] }}>
+                                      <p className="text-sm">{notif.message}</p>
+                                      {notif.createdAt && <p className="text-xs mt-1" style={{ color: currentPalette['text-muted'] }}>{new Date(notif.createdAt).toLocaleDateString()}</p>}
+                                  </div>
+                              ))
+                          )}
+                      </div>
+                  </motion.div>
+              )}
+              </AnimatePresence>
+          </div>
+        </div>
         <div
           className="rounded-xl shadow-xl w-full h-auto mt-8 mb-8 p-6 flex items-start justify-center overflow-auto max-w-5xl mx-auto transform transition-all duration-300"
           style={{

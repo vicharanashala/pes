@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-    FiMenu, FiLogOut, FiHome, FiBook, FiUsers, FiCheckCircle, FiUploadCloud, FiUser, FiSun, FiMoon,
+    FiMenu, FiLogOut, FiHome, FiBook, FiUsers, FiCheckCircle, FiUploadCloud, FiUser, FiSun, FiMoon, FiBell
 } from 'react-icons/fi';
 import { motion } from "framer-motion";
 import axios from 'axios';
@@ -65,6 +65,40 @@ const StudentDashboard = () => {
             }).then(res => setProfileData(res.data)).catch(console.error);
         }
     }, [token, navigate]);
+
+    const [showNotifications, setShowNotifications] = useState(false);
+    const [notifications, setNotifications] = useState<any[]>([]);
+    const [unreadCount, setUnreadCount] = useState(0);
+
+    useEffect(() => {
+        if (!token) return;
+        const fetchNotifications = async () => {
+            try {
+                const resNotif = await axios.get(`http://localhost:${PORT}/api/notifications`, { headers: { Authorization: `Bearer ${token}` } });
+                const genericNotifs = resNotif.data.notifications || [];
+
+                const resPending = await axios.get(`http://localhost:${PORT}/api/student/pending-evaluations`, { headers: { Authorization: `Bearer ${token}` } });
+                const pendingEvals = (resPending.data.evaluations || []).map((e: any) => ({
+                    _id: e._id,
+                    read: false,
+                    message: `Pending peer evaluation for exam: ${e.exam.title}`,
+                    type: 'task',
+                    createdAt: new Date().toISOString()
+                }));
+
+                const all = [...pendingEvals, ...genericNotifs];
+                setNotifications(all);
+                setUnreadCount(all.filter((n: any) => !n.read).length);
+            } catch (err) {
+                console.error(err);
+            }
+        };
+        
+        fetchNotifications(); // Fetch immediately on mount
+        const intervalId = setInterval(fetchNotifications, 10000); // Poll every 10 seconds
+        
+        return () => clearInterval(intervalId); // Cleanup interval on unmount
+    }, [token]);
 
     const handleLogout = () => {
         localStorage.removeItem("token");
@@ -132,6 +166,51 @@ const StudentDashboard = () => {
             <div className="flex-1 overflow-y-auto p-6 relative">
                 {/* Top Right Profile Icon and TA Dashboard Button */}
                 <div className="absolute top-6 right-6 flex items-center gap-4 z-40">
+                    {/* Notifications Icon */}
+                    <div className="relative">
+                        <button
+                            onClick={() => setShowNotifications((p) => !p)}
+                            className="h-12 w-12 rounded-full flex items-center justify-center shadow-md border-2 relative"
+                            style={{ backgroundColor: currentPalette['accent-lilac'], color: currentPalette.white, borderColor: currentPalette['accent-purple'] }}
+                            title="Notifications"
+                        >
+                            <FiBell className="w-6 h-6" />
+                            {unreadCount > 0 && (
+                                <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs w-5 h-5 flex items-center justify-center rounded-full border-2 border-white">
+                                    {unreadCount}
+                                </span>
+                            )}
+                        </button>
+                        {showNotifications && (
+                            <div
+                                className="absolute right-0 mt-3 w-80 p-4 rounded-b-3xl shadow-lg z-50 max-h-96 overflow-y-auto"
+                                style={{
+                                    backgroundColor: currentPalette['bg-secondary'],
+                                    borderTopLeftRadius: 0,
+                                    borderTopRightRadius: 0,
+                                    boxShadow: `0 4px 14px ${currentPalette['shadow-medium']}`,
+                                    color: currentPalette['text-dark'],
+                                }}
+                            >
+                                <div className="flex justify-between items-center mb-2 border-b pb-2" style={{ borderColor: currentPalette['border-soft'] }}>
+                                    <h2 className="text-xl font-bold">Notifications</h2>
+                                    <button onClick={() => setShowNotifications(false)} className="text-xl px-2 py-1 rounded-full hover:opacity-80 transition-opacity" style={{ backgroundColor: currentPalette['accent-pink'], color: currentPalette.white }}>×</button>
+                                </div>
+                                <div className="space-y-3">
+                                    {notifications.length === 0 ? (
+                                        <p className="text-sm text-center py-4" style={{ color: currentPalette['text-muted'] }}>No new notifications</p>
+                                    ) : (
+                                        notifications.map((notif, idx) => (
+                                            <div key={notif._id || idx} className="p-3 rounded-lg border-l-4 shadow-sm" style={{ backgroundColor: currentPalette['bg-primary'], borderColor: notif.type === 'task' ? currentPalette['accent-purple'] : currentPalette['accent-bright-yellow'] }}>
+                                                <p className="text-sm">{notif.message}</p>
+                                                {notif.createdAt && <p className="text-xs mt-1" style={{ color: currentPalette['text-muted'] }}>{new Date(notif.createdAt).toLocaleDateString()}</p>}
+                                            </div>
+                                        ))
+                                    )}
+                                </div>
+                            </div>
+                        )}
+                    </div>
                     {/* Profile Icon */}
                     <div className="relative">
                         <button

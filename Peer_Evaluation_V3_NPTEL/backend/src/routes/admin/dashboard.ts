@@ -8,7 +8,7 @@ import { authMiddleware } from '../../middlewares/authMiddleware.ts';
 
 const router = Router();
 
-router.get('/counts', async (req: Request, res: Response) => {
+router.get('/counts', authMiddleware, async (req: Request, res: Response) => {
   try {
     const teachersCount = await User.countDocuments({ role: 'teacher' });
     const coursesCount = await Course.countDocuments();
