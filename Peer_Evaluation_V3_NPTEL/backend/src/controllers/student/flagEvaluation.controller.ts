@@ -1,16 +1,17 @@
-import { Request, Response, NextFunction } from 'express';
+import { Response, NextFunction } from 'express';
+import AuthenticatedRequest from '../../middlewares/authMiddleware.ts';
 import { Flag } from '../../models/Flag.ts';
 import { Evaluation } from '../../models/Evaluation.ts';
 import { User } from '../../models/User.ts';
 import { Notification } from '../../models/Notification.ts';
 
 export const flagEvaluation = async (
-  req: Request,
+  req: AuthenticatedRequest,
   res: Response,
   next: NextFunction
 ): Promise<void> => {
   try {
-    const studentId = req.query.studentId as string;
+    const studentId = req.user?._id?.toString();
     const { evaluationId, reason } = req.body;
 
     if (!studentId || !evaluationId) {
