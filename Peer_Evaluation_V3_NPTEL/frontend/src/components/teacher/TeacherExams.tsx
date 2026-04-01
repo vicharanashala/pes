@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
-import { FiEdit, FiPlus, FiSend } from "react-icons/fi";
+import { FiEdit, FiPlus, FiSend, FiActivity } from "react-icons/fi";
 import { FaRegTrashAlt, FaRegFilePdf, FaRegClone } from "react-icons/fa";
 
 const PORT = import.meta.env.VITE_BACKEND_PORT || 5000;
@@ -439,6 +439,18 @@ export default function TeacherExams() {
     }
   };
 
+  // Calculate V-Scores
+  const handleCalculateVScores = async (examId: string) => {
+    try {
+      const res = await axios.post(`http://localhost:${PORT}/api/teacher/exams/${examId}/calculate-vscores`, {}, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      toastAction(res.data.message || "V-Scores successfully calculated", "success");
+    } catch (error: any) {
+      toastAction(error.response?.data?.message || "Calculate V-Scores failed", "error");
+    }
+  };
+
   // Table: always white background, colored actions
   function renderExamTable(data: Exam[]) {
     return (
@@ -494,6 +506,9 @@ export default function TeacherExams() {
                     </button>
                     <button onClick={() => handleGenerateTickets(exam._id)} className="p-2 bg-green-100 hover:bg-green-200 text-green-700 rounded-full transition-all shadow-sm" title="Generate Evaluation Tickets">
                       <FiSend size={18} />
+                    </button>
+                    <button onClick={() => handleCalculateVScores(exam._id)} className="p-2 bg-teal-100 hover:bg-teal-200 text-teal-700 rounded-full transition-all shadow-sm" title="Finalize Exam & Calculate V-Scores">
+                      <FiActivity size={18} />
                     </button>
                   </div>
                 </td>

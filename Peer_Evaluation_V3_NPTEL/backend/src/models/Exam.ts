@@ -14,6 +14,7 @@ export interface IExam extends Document {
   answerKeyMimeType?: string;
   questionPaperPdf?: Buffer;
   questionPaperMimeType?: string;
+  vScoresCalculated: boolean;
 }
 
 const examSchema = new Schema<IExam>({
@@ -30,6 +31,7 @@ const examSchema = new Schema<IExam>({
   answerKeyMimeType: { type: String },
   questionPaperPdf: { type: Buffer },
   questionPaperMimeType: { type: String },
+  vScoresCalculated: { type: Boolean, default: false },
 });
 
 export const Exam = model<IExam>("Exam", examSchema);
