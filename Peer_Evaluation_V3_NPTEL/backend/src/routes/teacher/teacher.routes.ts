@@ -29,6 +29,8 @@ import {
   getAllStudents,
   getTaCandidates,
 } from "../../controllers/teacher/getAllStudents.controller.ts";
+import { calculateVScores } from "../../controllers/teacher/calculateVScores.controller.ts";
+import { getTaRecommendations } from "../../controllers/teacher/taRecommendation.controller.ts";
 import { enrollStudents } from "../../controllers/teacher/teacherEnroll.controller.ts";
 import { getBatchStudents2 } from "../../controllers/teacher/teacherEnroll.controller.ts";
 import { getBatchTA } from "../../controllers/teacher/getBatchTA.controller.ts";
@@ -77,8 +79,11 @@ router.post(
 
 router.post("/exams/:examId/send-flagged-evaluations", authMiddleware, generateEvaluationStatistics);
 
+router.post("/exams/:examId/calculate-vscores", authMiddleware, calculateVScores);
+
 // Batch & TA
 router.get("/batch/:batchId/students", authMiddleware, getBatchStudents);
+router.get("/batch/:batchId/ta-recommendations", authMiddleware, getTaRecommendations);
 router.post("/initiate-evaluation", authMiddleware, initiatePeerEvaluation);
 router.post("/batch/:batchId/assign-ta", authMiddleware, assignTaToBatch);
 router.delete(
@@ -90,7 +95,7 @@ router.get("/batch/:batchId/ta", authMiddleware, getBatchTA);
 router.get("/students", authMiddleware, getAllStudents);
 router.post("/enroll", authMiddleware, enrollStudents);
 router.get("/batch/:batchId/students", authMiddleware, getBatchStudents2);
-router.get("/ta-candidates/:courseId", authMiddleware, getTaCandidates);
+router.get("/ta-candidates/batch/:batchId", authMiddleware, getTaCandidates);
 // QR Code Uploads
 router.get("/exam/:examId/generate-qrs", authMiddleware, generateQrPdfBundle);
 router.post(

@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
-import { FiEdit, FiPlus, FiSend } from "react-icons/fi";
+import { FiEdit, FiPlus, FiSend, FiActivity } from "react-icons/fi";
 import { FaRegTrashAlt, FaRegFilePdf, FaRegClone } from "react-icons/fa";
-
 
 const PORT = import.meta.env.VITE_BACKEND_PORT || 5000;
 
@@ -15,7 +14,7 @@ export function Toast({ message, type, onClose }: ToastProps) {
   useEffect(() => {
     const timer = setTimeout(onClose, 2000);
     return () => clearTimeout(timer);
-  }, []);
+  }, [onClose]);
   return (
     <div className={`
       fixed left-1/2 bottom-24 transform -translate-x-1/2
@@ -38,12 +37,17 @@ interface Exam {
   endTime: string;
   numQuestions: number;
   k: number;
-  // questions?: { q?: string; max?: number; questionText?: string; maxMarks?: number }[];
+  course?: string;
+  batch?: string;
+  maxMarks?: number[];
 }
 
 export default function TeacherExams() {
-  const [toast, setToast] = useState<{ message: string; type: "success" | "error" } | null>(null);
   const token = localStorage.getItem("token");
+  if (!token) {
+    return <div className="flex items-center justify-center min-h-screen text-red-600 font-bold text-xl">No auth token. Please login first.</div>;
+  }
+  const [toast, setToast] = useState<{ message: string; type: "success" | "error" } | null>(null);
   const [courses, setCourses] = useState<Course[]>([]);
   const [selectedCourse, setSelectedCourse] = useState("");
   const [selectedBatch, setSelectedBatch] = useState("");
@@ -56,14 +60,36 @@ export default function TeacherExams() {
   const [startTime, setStartTime] = useState("");
   const [endTime, setEndTime] = useState("");
   const [k, setK] = useState(1);
-  // Remove questions state, use numQuestions and questionPaperFile
   const [numQuestions, setNumQuestions] = useState<number>(1);
-  const [maxMarks, setMaxMarks] = useState<number[]>([0]);
+  const [maxMarks, setMaxMarks] = useState<number[]>([]);
   const [questionPaperFile, setQuestionPaperFile] = useState<File | null>(null);
+  const [formError, setFormError] = useState('');
 
   // Loading states
   const [allLoading, setAllLoading] = useState(true);
+
   const [batchLoading, setBatchLoading] = useState(false);
+
+  useEffect(() => {
+    if (isCreateOpen || isEditOpen) {
+      if (startTime && endTime) {
+        if (new Date(startTime) <= new Date()) {
+          setFormError("Start time must be in the future");
+        } else if (new Date(endTime) <= new Date()) {
+          setFormError("End time must be in the future");
+        } else if (new Date(startTime) >= new Date(endTime)) {
+          setFormError("End time must be after start time");
+        } else {
+          setFormError("");
+        }
+      } else if (startTime) {
+        if (new Date(startTime) <= new Date()) setFormError("Start time must be in the future");
+        else setFormError("");
+      } else {
+        setFormError("");
+      }
+    }
+  }, [startTime, endTime, isCreateOpen, isEditOpen]);
 
   useEffect(() => {
     axios
@@ -143,9 +169,17 @@ export default function TeacherExams() {
     setToast({ message, type });
   };
 
-  const handleCreate = async (e: React.FormEvent) => {
+    const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError('');
+    const start = new Date(startTime);
+    const end = new Date(endTime);
+    if (start <= new Date() || end <= new Date() || start >= end) {
+      return; // Handled by useEffect displaying the error
+    }
     try {
+
+
       // Always send maxMarks
       await axios.post(`http://localhost:${PORT}/api/teacher/exams`, {
         title,
@@ -171,6 +205,11 @@ export default function TeacherExams() {
   const handleEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editExam) return;
+    const start = new Date(startTime);
+    const end = new Date(endTime);
+    if (start <= new Date() || end <= new Date() || start >= end) {
+      return; // Handled by useEffect displaying the error
+    }
     try {
       await axios.put(`http://localhost:${PORT}/api/teacher/exams/${editExam._id}`, {
         title,
@@ -205,7 +244,7 @@ export default function TeacherExams() {
     setEndTime(toInputDatetime(exam.endTime));
     setK(exam.k);
     setNumQuestions(exam.numQuestions || 1);
-    setMaxMarks(exam.maxMarks || Array(exam.numQuestions).fill(0));
+    setMaxMarks(exam.maxMarks || Array(exam.numQuestions || 1).fill(0));
     setQuestionPaperFile(null);
     setEditOpen(true);
   };
@@ -319,7 +358,6 @@ export default function TeacherExams() {
     };
   };
 
-
   // Upload Question Paper PDF
   const handleUploadQuestionPaper = async (examId: string) => {
     const fileInput = document.createElement("input");
@@ -401,6 +439,18 @@ export default function TeacherExams() {
     }
   };
 
+  // Calculate V-Scores
+  const handleCalculateVScores = async (examId: string) => {
+    try {
+      const res = await axios.post(`http://localhost:${PORT}/api/teacher/exams/${examId}/calculate-vscores`, {}, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      toastAction(res.data.message || "V-Scores successfully calculated", "success");
+    } catch (error: any) {
+      toastAction(error.response?.data?.message || "Calculate V-Scores failed", "error");
+    }
+  };
+
   // Table: always white background, colored actions
   function renderExamTable(data: Exam[]) {
     return (
@@ -414,94 +464,57 @@ export default function TeacherExams() {
             <th className="px-4 py-2">End</th>
             <th className="px-4 py-2">#Q</th>
             <th className="px-4 py-2">K</th>
-            <th className="px-4 py-2 flex gap-3 items-center justify-center min-w-[160px]">Actions</th>
+            <th className="px-4 py-2 text-center">Actions</th>
           </tr>
         </thead>
         <tbody>
-          {data.map((exam) => (
-            <tr key={exam._id} className="bg-white hover:bg-[#f6e6ff] transition shadow-sm rounded-xl">
-              <td className="px-4 py-2 font-semibold">{exam.title}</td>
-              <td className="px-4 py-2">{courses.find(c => c._id === (exam as any).course || selectedCourse)?.name || ""}</td>
-              <td className="px-4 py-2">
-                {courses.find(c => c._id === (exam as any).course || selectedCourse)
-                  ?.batches.find(b => b._id === (exam as any).batch || selectedBatch)?.name || ""}
-              </td>
+          {data.map((exam) => {
+            const courseId = typeof exam.course === 'object' ? (exam.course as any)?._id : exam.course;
+            const batchId = typeof exam.batch === 'object' ? (exam.batch as any)?._id : exam.batch;
+            const courseName = courses.find(c => c._id === (courseId || selectedCourse))?.name || "N/A";
+            const batchName = (typeof exam.batch === 'object' && (exam.batch as any)?.name) ? (exam.batch as any).name :
+              courses.find(c => c._id === (courseId || selectedCourse))?.batches.find(b => b._id === (batchId || selectedBatch))?.name || "N/A";
+            
+            return (
+              <tr key={exam._id} className="bg-white hover:bg-[#f6e6ff] transition shadow-sm rounded-xl">
+                <td className="px-4 py-2 font-semibold">{exam.title}</td>
+                <td className="px-4 py-2">{courseName}</td>
+                <td className="px-4 py-2">{batchName}</td>
               <td className="px-4 py-2">{new Date(exam.startTime).toLocaleString()}</td>
               <td className="px-4 py-2">{new Date(exam.endTime).toLocaleString()}</td>
               <td className="px-4 py-2 text-center">{exam.numQuestions}</td>
               <td className="px-4 py-2 text-center">{exam.k}</td>
-              <td className="px-4 py-2 flex gap-3 items-center justify-center min-w-[190px]">
-                <button
-                  onClick={() => openEditForm(exam)}
-                  className="p-2 bg-yellow-100 rounded-full hover:bg-yellow-200 shadow"
-                  title="Edit Exam"
-                >
-                  <FiEdit className="text-yellow-700 text-lg" />
-                </button>
-                <button
-                  onClick={() => deleteExam(exam._id)}
-                  className="p-2 bg-red-100 rounded-full hover:bg-red-200 shadow"
-                  title="Delete Exam"
-                >
-                  <FaRegTrashAlt className="text-red-600 text-lg" />
-                </button>
-                <button
-                  onClick={() => handleGenerateQRs(exam._id)}
-                  className="p-2 bg-indigo-100 rounded-full hover:bg-indigo-200 shadow"
-                  title="Generate QR PDFs"
-                >
-                  <FaRegClone className="text-indigo-600 text-lg" />
-                </button>
-                <button
-                  onClick={() => handleBulkUploadScans(exam._id)}
-                  className="p-2 bg-pink-100 rounded-full hover:bg-pink-200 shadow"
-                  title="Bulk Upload Scanned PDFs"
-                >
-                  <FaRegFilePdf className="text-pink-600 text-lg" />
-                </button>
-                <button
-                  title="Initiate Peer Evaluation"
-                  onClick={async () => {
-                    try {
-                      const res = await axios.post(
-                        `http://localhost:${PORT}/api/teacher/initiate-evaluation`,
-                        { examId: exam._id },
-                        { headers: { Authorization: `Bearer ${token}` } }
-                      );
-                      toastAction(res.data.message || "Evaluation initiated", "success");
-                    } catch (err: any) {
-                      toastAction(err.response?.data?.message || "Error initiating evaluation", "error");
-                    }
-                  }}
-                  className="p-2 bg-green-100 rounded-full hover:bg-green-200 shadow"
-                >
-                  <FiSend className="text-green-700 text-lg" />
-                </button>
-                <button
-                  onClick={() => handleUploadAnswerKey(exam._id)}
-                  className="p-2 bg-blue-100 rounded-full hover:bg-blue-200 shadow"
-                  title="Upload Answer Key PDF"
-                >
-                  <FaRegFilePdf className="text-blue-700 text-lg" />
-                </button>
-                <button
-                  onClick={() => handleUploadQuestionPaper(exam._id)}
-                  className="p-2 bg-orange-100 rounded-full hover:bg-orange-200 shadow"
-                  title="Upload Question Paper PDF"
-                >
-                  <FaRegFilePdf className="text-orange-600 text-lg" />
-                </button>
-                <button
-                  onClick={() => handleGenerateTickets(exam._id)}
-                  className="p-2 bg-red-100 rounded-full hover:bg-red-200 shadow"
-                  title="Generate Tickets for Pending Evaluations"
-                >
-                  <FaRegFilePdf className="text-red-600 text-lg" />
-                </button>
-
-              </td>
-            </tr>
-          ))}
+                <td className="px-4 py-2">
+                  <div className="flex flex-wrap justify-center gap-2 min-w-[200px]">
+                    <button onClick={() => openEditForm(exam)} className="p-2 bg-yellow-100 hover:bg-yellow-200 text-yellow-700 rounded-full transition-all shadow-sm" title="Edit Exam">
+                      <FiEdit size={18} />
+                    </button>
+                    <button onClick={() => deleteExam(exam._id)} className="p-2 bg-red-100 hover:bg-red-200 text-red-600 rounded-full transition-all shadow-sm" title="Delete Exam">
+                      <FaRegTrashAlt size={18} />
+                    </button>
+                    <button onClick={() => handleGenerateQRs(exam._id)} className="p-2 bg-indigo-100 hover:bg-indigo-200 text-indigo-600 rounded-full transition-all shadow-sm" title="Generate QR Code Bundle">
+                      <FaRegClone size={18} />
+                    </button>
+                    <button onClick={() => handleBulkUploadScans(exam._id)} className="p-2 bg-pink-100 hover:bg-pink-200 text-pink-600 rounded-full transition-all shadow-sm" title="Bulk Upload Scans">
+                      <FaRegFilePdf size={18} />
+                    </button>
+                    <button onClick={() => handleUploadAnswerKey(exam._id)} className="p-2 bg-blue-100 hover:bg-blue-200 text-blue-700 rounded-full transition-all shadow-sm" title="Upload Answer Key">
+                      <FaRegFilePdf size={18} />
+                    </button>
+                    <button onClick={() => handleUploadQuestionPaper(exam._id)} className="p-2 bg-orange-100 hover:bg-orange-200 text-orange-600 rounded-full transition-all shadow-sm" title="Upload Question Paper">
+                      <FaRegFilePdf size={18} />
+                    </button>
+                    <button onClick={() => handleGenerateTickets(exam._id)} className="p-2 bg-green-100 hover:bg-green-200 text-green-700 rounded-full transition-all shadow-sm" title="Generate Evaluation Tickets">
+                      <FiSend size={18} />
+                    </button>
+                    <button onClick={() => handleCalculateVScores(exam._id)} className="p-2 bg-teal-100 hover:bg-teal-200 text-teal-700 rounded-full transition-all shadow-sm" title="Finalize Exam & Calculate V-Scores">
+                      <FiActivity size={18} />
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     );
@@ -513,7 +526,7 @@ export default function TeacherExams() {
 
   return (
     <div className="flex flex-col items-center w-full min-h-screen pt-10 px-6 pb-20"
-      style={{ background: "#fdf8f4" /* always light, no dark mode for content box */ }}>
+      style={{ background: "#fdf8f4" }}>
       <h2 className="text-3xl font-extrabold mb-8 text-center text-purple-800">Manage Exams</h2>
       {toast && (
         <Toast
@@ -546,7 +559,7 @@ export default function TeacherExams() {
             ${selectedCourse && selectedBatch
               ? "bg-[#ae36ff] hover:bg-[#8d2bc3] cursor-pointer"
               : "bg-[#d9a8ff] cursor-not-allowed"}
-        `}
+          `}
           onClick={() => { resetForm(); setCreateOpen(true); }}
           disabled={!selectedCourse || !selectedBatch}
         >
@@ -621,11 +634,16 @@ export default function TeacherExams() {
                   type="datetime-local"
                   className="w-full border-2 border-purple-400 px-4 py-2 rounded-xl"
                   value={startTime}
-                  onChange={e => setStartTime(e.target.value)}
+                  min={new Date().toISOString().slice(0, 16)}
+                  onChange={(e) => {
+                    setStartTime(e.target.value);
+                    setFormError('');
+                  }}
                   required
                 />
-                <button type="button" className="bg-purple-200 text-purple-800 px-2 rounded" title="Now" onClick={() => setToday(setStartTime)}>Now</button>
+                <button type="button" className="bg-purple-200 text-purple-800 px-2 rounded" title="Set Now" onClick={() => setToday(setStartTime)}>Now</button>
               </div>
+
             </div>
             <div>
               <label className="font-semibold text-purple-700">End Time</label>
@@ -634,11 +652,14 @@ export default function TeacherExams() {
                   type="datetime-local"
                   className="w-full border-2 border-purple-400 px-4 py-2 rounded-xl"
                   value={endTime}
-                  onChange={e => setEndTime(e.target.value)}
+                  onChange={(e) => {
+                    setEndTime(e.target.value);
+                    setFormError('');
+                  }}
                   required
                 />
-                <button type="button" className="bg-purple-200 text-purple-800 px-2 rounded" title="Now" onClick={() => setToday(setEndTime)}>Now</button>
               </div>
+
             </div>
             <div>
               <label className="font-semibold text-purple-700">Number of Questions</label>
@@ -697,10 +718,16 @@ export default function TeacherExams() {
                 required
               />
             </div>
+            {formError && (
+              <div className="p-2 bg-red-100 border border-red-400 text-red-700 rounded text-sm font-semibold text-center">
+                {formError}
+              </div>
+            )}
             <div className="flex gap-4 mt-3 items-center justify-center">
               <button
                 type="submit"
-                className="bg-[#ae36ff] hover:bg-[#8d2bc3] text-white rounded-xl px-8 py-2 font-semibold"
+                disabled={!!formError}
+                className={`${formError ? 'bg-[#d29cf5] cursor-not-allowed' : 'bg-[#ae36ff] hover:bg-[#8d2bc3]'} text-white rounded-xl px-8 py-2 font-semibold`}
               >
                 Submit
               </button>
@@ -715,6 +742,7 @@ export default function TeacherExams() {
           </form>
         </div>
       )}
+
 
       {/* Edit Modal */}
       {isEditOpen && editExam && (
@@ -830,15 +858,6 @@ export default function TeacherExams() {
                   </div>
                 ))}
               </div>
-              <div className="mt-2">
-                <label className="font-semibold text-purple-700">Upload Question Paper (PDF)</label>
-                  <input
-                    type="file"
-                    accept="application/pdf"
-                    className="w-full border-2 border-purple-400 px-4 py-2 rounded-xl"
-                    onChange={e => setQuestionPaperFile(e.target.files?.[0] || null)}
-                  />
-              </div>
             </div>
             <div>
               <label className="font-semibold text-purple-700">No. of Peers (K)</label>
@@ -851,10 +870,16 @@ export default function TeacherExams() {
                 required
               />
             </div>
+            {formError && (
+              <div className="p-2 bg-red-100 border border-red-400 text-red-700 rounded text-sm font-semibold text-center">
+                {formError}
+              </div>
+            )}
             <div className="flex gap-4 mt-3 items-center justify-center">
               <button
                 type="submit"
-                className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-2 rounded-xl font-semibold"
+                disabled={!!formError}
+                className={`${formError ? 'bg-blue-300 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700'} text-white px-8 py-2 rounded-xl font-semibold`}
               >
                 Update
               </button>
@@ -872,4 +897,3 @@ export default function TeacherExams() {
     </div>
   );
 }
-

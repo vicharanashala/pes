@@ -38,10 +38,11 @@ const ManageRoles = () => {
     if (!selectedBatch) return;
 
     axios
-      .get(`http://localhost:${PORT}/api/teacher/ta-candidates/${selectedCourse}`, {
+      .get(`http://localhost:${PORT}/api/teacher/batch/${selectedBatch}/ta-recommendations`, {
         headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
       })
-      .then((res) => setStudents(res.data.students));
+      .then((res) => setStudents(res.data.recommendations || []))
+      .catch(() => setStudents([]));
 
     axios
       .get(`http://localhost:${PORT}/api/teacher/batch/${selectedBatch}/ta`, {
@@ -49,7 +50,7 @@ const ManageRoles = () => {
       })
       .then((res) => setTAs(res.data.ta || []))
       .catch(() => setTAs([]));
-  }, [selectedCourse]);
+  }, [selectedBatch]);
 
   const handleAssignTA = async () => {
     try {
@@ -106,7 +107,7 @@ const ManageRoles = () => {
   return (
     <motion.div className="flex flex-col items-center justify-center w-full h-full pt-10 pb-4" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: "easeOut" }}>
       <motion.div
-        className="shadow-2xl rounded-3xl border px-10 py-12 max-w-lg w-full flex flex-col items-center relative"
+        className="shadow-2xl rounded-3xl border px-10 py-12 max-w-3xl w-full flex flex-col items-center relative"
         style={{
           backgroundColor: palette['bg-secondary'],
           borderColor: palette['border-soft'],
@@ -191,16 +192,43 @@ const ManageRoles = () => {
           )}
 
           {students.length > 0 && (
-            <div className="flex flex-col gap-2 w-full">
-              <label className="font-semibold" style={{ color: palette['text-dark'] }}>Select Student</label>
-              <select className="border-2 px-4 py-3 rounded-xl w-full shadow-md" style={{ borderColor: palette['border-soft'], backgroundColor: "#FFFFFF", color: palette['text-dark'], outlineColor: palette['sidebar-bg'] }} value={selectedStudent} onChange={(e) => setSelectedStudent(e.target.value)} required>
-                <option value="">-- Select Student --</option>
-                {students.map((student) => (
-                  <option key={student._id} value={student._id}>
-                    {student.name} ({student.email})
-                  </option>
-                ))}
-              </select>
+            <div className="flex flex-col gap-2 w-full max-h-80 overflow-y-auto">
+              <label className="font-semibold" style={{ color: palette['text-dark'] }}>Top TA Recommendations</label>
+              <table className="w-full text-sm border-collapse bg-white shadow-md rounded-xl overflow-hidden">
+                <thead style={{ backgroundColor: palette['sidebar-bg'], color: palette['text-sidebar-dark'] }}>
+                  <tr>
+                    <th className="p-3 text-left">Student</th>
+                    <th className="p-3 text-center">Avg Marks</th>
+                    <th className="p-3 text-center">vScore</th>
+                    <th className="p-3 text-center">Overall</th>
+                    <th className="p-3"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {students.map((rec, index) => (
+                    <tr key={rec.studentId || index} className={`border-b border-gray-100 hover:bg-purple-50 ${index < 3 ? 'bg-purple-50/50' : ''}`}>
+                      <td className="p-3">
+                        <div className="font-semibold">{rec.name} 
+                           {index < 3 && <span className="ml-2 text-yellow-500" title="Highly Recommended">⭐</span>}
+                        </div>
+                        <div className="text-xs text-gray-500">{rec.email}</div>
+                      </td>
+                      <td className="p-3 text-center">{rec.averageMarksPercentage}%</td>
+                      <td className="p-3 text-center font-semibold" style={{ color: rec.vScore < 80 ? 'red' : 'green' }}>{rec.vScore}</td>
+                      <td className="p-3 text-center font-bold text-purple-700">{rec.recommendationScore}</td>
+                      <td className="p-3 text-center">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedStudent(rec.studentId)}
+                          className={`px-3 py-1 rounded-full text-xs font-bold transition-all ${selectedStudent === rec.studentId ? 'bg-purple-600 text-white shadow-inner' : 'bg-gray-200 text-gray-700 hover:bg-purple-200'}`}
+                        >
+                          {selectedStudent === rec.studentId ? 'Selected' : 'Select'}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           )}
 

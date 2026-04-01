@@ -10,6 +10,7 @@ import adminroutes from './routes/admin/admin.routes.ts';
 // import adminstudentroutes from './routes/admin/student_admin.routes.ts';
 // import adminteachroutes from './routes/admin/teacher.routes.ts';
 import dashboardRoutes from './routes/admin/dashboard.ts';
+import notificationRoutes from "./routes/notifications/notification.routes.ts";
 //import admincourseroutes from './routes/admin/admin.routes.ts';
 
 
@@ -50,7 +51,8 @@ app.use(express.json());
 // Connect DB
 connectDB();
 
-// Routes
+const startServer = async () => {
+  // Routes
 app.use("/api/admin",adminroutes);
 // app.use("/api/admin/student",adminstudentroutes);
 // app.use("/api/admin/teachers",adminteachroutes);
@@ -59,6 +61,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/ta', taRoutes);
 app.use('/api/teacher', teacherRoutes);
 app.use('/api/dashboard', dashboardRoutes);
+app.use('/api/notifications', notificationRoutes);
 //app.use("/api/admin/courses", admincourseroutes);
 //app.use('/api/teacher', teacherEnrollRoutes);
 
@@ -66,6 +69,9 @@ app.use((err: any, req: Request, res: Response, next: NextFunction) => {
   console.error("Unhandled error:", err);
   res.status(500).json({ error: "Something went wrong on the server." });
 });
-app.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT}`);
-});
+  app.listen(PORT, () => {
+    console.log(`Server running on http://localhost:${PORT}`);
+  });
+};
+
+startServer();
