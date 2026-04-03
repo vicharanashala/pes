@@ -20,7 +20,6 @@ export const submitAnswer = async (
       return;
     }
 
-    // Check if exam exists and is within submission window
     const exam = await Exam.findById(examId);
     if (!exam) {
       res.status(404).json({ error: "Exam not found" });
@@ -33,7 +32,6 @@ export const submitAnswer = async (
       return;
     }
 
-    // Prevent duplicate submissions
     const existing = await Submission.findOne({
       student: studentId,
       exam: examId,
@@ -43,7 +41,6 @@ export const submitAnswer = async (
       return;
     }
 
-    // Save the student's answer
     await Submission.create({
       student: studentId,
       exam: examId,
@@ -54,37 +51,6 @@ export const submitAnswer = async (
       submittedAt: now,
     });
 
-    // // ------------------ PEER EVALUATION LOGIC ------------------
-    // const K = 3;
-
-    // const batch = await Batch.findById(exam.batch);
-    // if (!batch) {
-    //   console.warn("Batch not found for exam, skipping peer assignment");
-    //   res.json({
-    //     message: "PDF answer submitted, but peer assignment skipped",
-    //   });
-    //   return;
-    // }
-
-    // // Filter out the submitting student and shuffle
-    // const peerIds = batch.students
-    //   .filter((id) => id.toString() !== studentId)
-    //   .sort(() => 0.5 - Math.random())
-    //   .slice(0, K);
-
-    // // Insert evaluations for the selected peers
-    // const evaluationDocs = peerIds.map((evaluatorId) => ({
-    //   exam: exam._id,
-    //   evaluator: new Types.ObjectId(evaluatorId),
-    //   evaluatee: new Types.ObjectId(studentId),
-    //   marks: [],
-    //   feedback: "",
-    //   status: "pending",
-    //   flagged: false,
-    // }));
-
-    // await Evaluation.insertMany(evaluationDocs);
-    // console.log(`Assigned evaluation to ${peerIds.length} peers`);
     res.json({ message: "PDF answer submitted successfully" });
   } catch (err) {
     console.error(err);

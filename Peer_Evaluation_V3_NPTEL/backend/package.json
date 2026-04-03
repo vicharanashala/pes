@@ -5,12 +5,10 @@
   "type": "module",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "dev": "nodemon --exec node --loader ts-node/esm src/server.ts"
-  },
+    "dev": "nodemon --exec node --import tsx src/server.ts"  },
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "description": "",
   "dependencies": {
     "@types/jimp": "^0.2.28",
     "archiver": "^7.0.1",
@@ -52,5 +50,6 @@
     "@types/pdfkit": "^0.14.0",
     "@types/qrcode": "^1.5.5",
     "typescript": "^5.8.3"
-  }
+  },
+  "description": ""
 }

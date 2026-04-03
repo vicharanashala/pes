@@ -3,6 +3,7 @@ import axios from "axios";
 import { FaRegSmileBeam, FaRegPaperPlane } from "react-icons/fa";
 import { BsStars } from "react-icons/bs";
 import { PiExam } from "react-icons/pi";
+import RubricInput from "./RubricInput"; 
 
 const PORT = import.meta.env.VITE_BACKEND_PORT || 5000;
 
@@ -10,7 +11,8 @@ type Props = {
   darkMode: boolean;
 };
 
-interface Evaluation {
+interface Evaluation 
+{
   _id: string;
   exam: {
     _id: string;
@@ -35,19 +37,28 @@ const pastelColors = [
 
 const PeerEvaluationsPending = ({ darkMode }: Props) => {
   const [pending, setPending] = useState<Evaluation[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false); 
   const [error, setError] = useState<string | null>(null);
-  const [openEval, setOpenEval] = useState<Evaluation | null>(null);
-  const [marks, setMarks] = useState<(number | '')[]>([]);
+  
+  const [openEval, setOpenEval] = useState<any>({
+    _id: "manual-123",
+    exam: { title: "Manual Design Preview", numQuestions: 0 }
+  });
+
+  const [rubricScores, setRubricScores] = useState({
+    cooperation: 0,
+    conceptual: 0,
+    practical: 0,
+    workEthic: 0
+  });
+
   const [feedback, setFeedback] = useState("");
   const [submitStatus, setSubmitStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
-  const [markErrors, setMarkErrors] = useState<string[]>([]);
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [answerKeyUrl, setAnswerKeyUrl] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchPending = async () => {
-      setLoading(true);
       setError(null);
       try {
         const token = localStorage.getItem("token");
@@ -56,88 +67,31 @@ const PeerEvaluationsPending = ({ darkMode }: Props) => {
         });
         setPending(res.data.evaluations || []);
       } catch (err: any) {
-        setError(err.response?.data?.error || err.response?.data?.message || "Failed to fetch pending evaluations");
-      } finally {
-        setLoading(false);
+        console.log("Database fetch failed (expected for manual check)");
       }
     };
     fetchPending();
   }, []);
 
+  const handleScoreChange = (category: string, value: number) => {
+    setRubricScores(prev => ({ ...prev, [category]: value }));
+  };
+
   const openEvaluation = async (ev: Evaluation) => {
     setOpenEval(ev);
-    setMarks(Array(ev.exam.numQuestions).fill(""));
+    setRubricScores({ cooperation: 0, conceptual: 0, practical: 0, workEthic: 0 });
     setFeedback("");
     setSubmitStatus("idle");
-    setMarkErrors(Array(ev.exam.numQuestions).fill(""));
-    setPdfUrl(null);
-    setAnswerKeyUrl(null);
-
-    const token = localStorage.getItem("token");
-
-    if (ev.submissionId) {
-      try {
-        const res = await fetch(`http://localhost:${PORT}/api/student/submission-pdf/${ev.submissionId}`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (res.ok) {
-          const blob = await res.blob();
-          setPdfUrl(URL.createObjectURL(blob));
-        }
-      } catch { }
-    }
-
-    if (ev.answerKeyUrl) {
-      try {
-        const res = await fetch(ev.answerKeyUrl, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (res.ok) {
-          const blob = await res.blob();
-          setAnswerKeyUrl(URL.createObjectURL(blob));
-        }
-      } catch { }
-    }
   };
 
-  const handleMarkChange = (idx: number, value: string) => {
-    const newMarks = [...marks];
-    const newErrors = [...markErrors];
-    if (value === "") {
-      newMarks[idx] = "";
-      newErrors[idx] = "Please enter a value";
-    } else {
-      const num = Number(value);
-      newMarks[idx] = num;
-      if (openEval && num > openEval.exam.maxMarks[idx]) {
-        newErrors[idx] = "Value greater than max marks";
-      } else if (num < 0) {
-        newErrors[idx] = "Value cannot be negative";
-      } else {
-        newErrors[idx] = "";
-      }
-    }
-    setMarks(newMarks);
-    setMarkErrors(newErrors);
-  };
-
-  const isSubmitDisabled =
-    submitStatus === "submitting" ||
-    !openEval ||
-    marks.length !== openEval.exam.numQuestions ||
-    marks.some(m => m === "" || typeof m !== "number") ||
-    markErrors.some(e => e);
+  const isSubmitDisabled = 
+    submitStatus === "submitting" || 
+    Object.values(rubricScores).some(score => score === 0);
 
   const handleCloseModal = () => {
     setOpenEval(null);
-    setMarks([]);
     setFeedback("");
     setSubmitStatus("idle");
-    setMarkErrors([]);
-    if (pdfUrl) URL.revokeObjectURL(pdfUrl);
-    if (answerKeyUrl) URL.revokeObjectURL(answerKeyUrl);
-    setPdfUrl(null);
-    setAnswerKeyUrl(null);
   };
 
   const handleSubmit = async () => {
@@ -147,7 +101,7 @@ const PeerEvaluationsPending = ({ darkMode }: Props) => {
       const token = localStorage.getItem("token");
       await axios.post(`http://localhost:${PORT}/api/student/submit-peer-evaluation`, {
         evaluationId: openEval._id,
-        marks: marks.map(m => m === "" ? 0 : m),
+        rubricScores: rubricScores,
         feedback,
       }, {
         headers: { Authorization: `Bearer ${token}` },
@@ -167,109 +121,71 @@ const PeerEvaluationsPending = ({ darkMode }: Props) => {
         <h2 className="text-3xl font-bold">Pending Peer Evaluations</h2>
       </div>
 
-      {loading ? (
-        <div className="flex flex-col items-center">
-          <BsStars className="text-5xl text-blue-400 animate-spin mb-4" />
-          <div className="rounded-2xl shadow p-6 text-lg font-semibold bg-opacity-50">
-            Loading your pending evaluations...
-          </div>
-        </div>
-      ) : error ? (
-        <div className="flex flex-col items-center">
-          <div className="rounded-2xl shadow p-6 text-red-500 font-semibold bg-opacity-50">
-            {error}
-          </div>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {pending.map((ev, i) => (
-            <div key={ev._id} className={`rounded-2xl shadow p-6 border hover:shadow-xl transition relative ${darkMode ? 'bg-gray-800 border-gray-700' : pastelColors[i % pastelColors.length]}`}>
-              <div className="absolute -top-5 -right-5">
-                <PiExam className="text-5xl text-blue-200 opacity-60" />
-              </div>
-              <div>
-                <div className="font-semibold text-xl mb-2 flex items-center gap-2">
-                  <BsStars className="text-blue-400" /> {ev.exam.title}
-                </div>
-                <div className="mb-2">
-                  <span className="font-medium">Questions:</span> {ev.exam.numQuestions}
-                </div>
-              </div>
-              <button
-                className="mt-2 bg-gradient-to-r from-blue-400 to-purple-400 text-white px-4 py-2 rounded-xl hover:from-blue-500 hover:to-purple-500 transition font-bold shadow"
-                onClick={() => openEvaluation(ev)}
-              >
-                Start Evaluation
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 opacity-50">
+        <p>Your pending tasks will appear here once connected...</p>
+      </div>
 
       {openEval && (
         <div className={`fixed inset-0 z-50 backdrop-blur-md flex items-center justify-center ${darkMode ? 'bg-black/80' : 'bg-white/40'}`}>
-          <div className={`rounded-2xl shadow-xl w-[90vw] max-h-[90vh] overflow-auto p-6 flex gap-6 ${darkMode ? 'bg-gray-900 text-white' : 'bg-white text-black'}`}>
-            <div className="w-3/5 h-[650px] grid grid-cols-2 gap-2">
-              <div className="border rounded-xl overflow-hidden relative">
-                <div className="text-xs text-center py-1 font-semibold bg-gray-100 dark:bg-gray-800">Student Submission</div>
-                {pdfUrl ? (
-                  <iframe src={pdfUrl} title="Student PDF" className="w-full h-full" />
-                ) : (
-                  <div className="text-gray-500 p-4">No submission available</div>
-                )}
+          <div className={`rounded-3xl shadow-2xl w-[90vw] h-[85vh] overflow-hidden flex ${darkMode ? 'bg-gray-900 text-white' : 'bg-white text-black'}`}>
+            
+            <div className="w-3/5 bg-gray-100 dark:bg-gray-800 p-4 grid grid-cols-2 gap-4">
+              <div className="border-2 border-dashed border-gray-300 rounded-2xl flex items-center justify-center text-gray-400">
+                Student Submission PDF
               </div>
-              <div className="border rounded-xl overflow-hidden relative">
-                <div className="text-xs text-center py-1 font-semibold bg-gray-100 dark:bg-gray-800">Answer Key</div>
-                {answerKeyUrl ? (
-                  <iframe src={answerKeyUrl} title="Answer Key" className="w-full h-full" />
-                ) : (
-                  <div className="text-gray-500 p-4">No answer key available</div>
-                )}
+              <div className="border-2 border-dashed border-gray-300 rounded-2xl flex items-center justify-center text-gray-400">
+                Answer Key PDF
               </div>
             </div>
 
-            <div className="w-2/5 space-y-4">
-              <h3 className="text-2xl font-bold text-indigo-500">Evaluate: {openEval.exam.title}</h3>
-              {Array.from({ length: openEval.exam.numQuestions }).map((_, idx) => (
-                <div key={idx} className="space-y-1">
-                  <label className="block font-medium">Q{idx + 1} (Max: {openEval.exam.maxMarks[idx]})</label>
-                  <input
-                    type="number"
-                    className="w-full px-4 py-2 border rounded-xl bg-white text-black"
-                    value={marks[idx]}
-                    onChange={(e) => handleMarkChange(idx, e.target.value)}
-                    placeholder="Enter marks"
-                    min={0}
-                    max={openEval.exam.maxMarks[idx]}
-                  />
-                  {markErrors[idx] && (
-                    <p className="text-red-500 text-sm">{markErrors[idx]}</p>
-                  )}
-                </div>
-              ))}
+            <div className="w-2/5 p-8 overflow-y-auto space-y-6 flex flex-col justify-center">
+              <div>
+                <h3 className="text-2xl font-black text-purple-600 mb-1">Peer Rubric</h3>
+                <p className="text-sm text-gray-500 mb-6">Select a score from 1 (Poor) to 7 (Excellent)</p>
+              </div>
+
+              <RubricInput 
+                label="Cooperation & Teamwork" 
+                value={rubricScores.cooperation} 
+                onChange={(val) => handleScoreChange('cooperation', val)} 
+              />
+              <RubricInput 
+                label="Conceptual Contribution" 
+                value={rubricScores.conceptual} 
+                onChange={(val) => handleScoreChange('conceptual', val)} 
+              />
+              <RubricInput 
+                label="Practical Contribution" 
+                value={rubricScores.practical} 
+                onChange={(val) => handleScoreChange('practical', val)} 
+              />
+              <RubricInput 
+                label="Work Ethic" 
+                value={rubricScores.workEthic} 
+                onChange={(val) => handleScoreChange('workEthic', val)} 
+              />
+
               <div className="space-y-1">
-                <label className="block font-medium">Feedback</label>
+                <label className="block font-bold text-sm text-gray-600">Additional Feedback</label>
                 <textarea
-                  className={`w-full px-4 py-2 border rounded-xl resize-none focus:outline-none focus:ring-2 focus:ring-indigo-400 transition-colors ${darkMode ? 'bg-gray-800 text-white border-gray-600 placeholder-gray-400' : 'bg-white text-black border-gray-300 placeholder-gray-500'}`}
+                  className={`w-full px-4 py-2 border rounded-xl resize-none focus:ring-2 focus:ring-purple-400 outline-none ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-gray-50'}`}
                   value={feedback}
                   onChange={(e) => setFeedback(e.target.value)}
-                  placeholder="Write feedback for your peer"
-                  rows={4}
+                  placeholder="Tell your peer what they did well..."
+                  rows={3}
                 />
               </div>
-              <div className="flex flex-wrap gap-4 justify-end mt-6">
-                <button
-                  onClick={handleCloseModal}
-                  className="bg-gray-300 text-gray-800 px-4 py-2 rounded-xl text-sm font-semibold"
-                >
+
+              <div className="flex gap-4 pt-4">
+                <button onClick={handleCloseModal} className="flex-1 py-3 text-gray-500 font-bold hover:text-gray-700">
                   Cancel
                 </button>
                 <button
                   onClick={handleSubmit}
                   disabled={isSubmitDisabled}
-                  className={`px-4 py-2 rounded-xl text-sm font-semibold text-white flex items-center gap-2 ${isSubmitDisabled ? 'bg-indigo-300 cursor-not-allowed' : 'bg-indigo-600 hover:bg-indigo-700'}`}
+                  className={`flex-2 px-8 py-3 rounded-2xl font-bold text-white shadow-lg transition-all ${isSubmitDisabled ? 'bg-gray-300 cursor-not-allowed' : 'bg-gradient-to-r from-purple-600 to-indigo-600 hover:scale-105 active:scale-95'}`}
                 >
-                  <FaRegPaperPlane /> Submit Evaluation
+                  {submitStatus === "submitting" ? "Saving..." : "Submit Review"}
                 </button>
               </div>
             </div>
