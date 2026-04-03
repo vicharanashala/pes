@@ -1,64 +1,55 @@
-import { Request, Response, NextFunction } from 'express';
-import { Evaluation } from '../../models/Evaluation.ts';
-import { Exam } from '../../models/Exam.ts';
-import { User } from '../../models/User.ts';
+import { Request, Response, NextFunction } from "express";
+import { Evaluation } from "../../models/Evaluation.js";
+
+interface AuthenticatedRequest extends Request {
+  user?: {
+    _id: string;
+    role: string;
+  };
+}
 
 export const submitEvaluation = async (
-  req: Request,
+  req: AuthenticatedRequest,
   res: Response,
   next: NextFunction
-): Promise<void> => {
+) => {
   try {
-    const evaluatorId = req.query.studentId as string;
-    const { examId, evaluateeId, marks, feedback } = req.body;
+    const { evaluationId, rubricScores, feedback } = req.body;
+    const studentId = req.user?._id;
 
-    if (!evaluatorId || !examId || !evaluateeId || !marks) {
-      res.status(400).json({ error: 'Missing required fields' });
-      return;
-    }
-
-    const exam = await Exam.findById(examId);
-    if (!exam) {
-      res.status(404).json({ error: 'Exam not found' });
-      return;
-    }
-
-    if (!Array.isArray(marks) || marks.length !== exam.numQuestions) {
-      res.status(400).json({
-        error: `Expected ${exam.numQuestions} marks, but received ${marks.length}`,
-      });
-      return;
-    }
-
-    const existing = await Evaluation.findOne({
-      exam: examId,
-      evaluator: evaluatorId,
-      evaluatee: evaluateeId,
+    const evaluation = await Evaluation.findOne({
+      _id: evaluationId,
+      evaluator: studentId,
+      status: "pending",
     });
 
-    if (existing) {
-      res.status(400).json({ error: 'Evaluation already submitted' });
+    if (!evaluation) {
+      res.status(404).json({ error: "Evaluation not found or already completed." });
       return;
     }
 
-    const evaluation = new Evaluation({
-      exam: examId,
-      evaluator: evaluatorId,
-      evaluatee: evaluateeId,
-      marks,
-      feedback,
-      status: 'completed',
-    });
+    if (rubricScores) {
+      evaluation.rubricScores = {
+        cooperation: rubricScores.cooperation || 0,
+        conceptual: rubricScores.conceptual || 0,
+        practical: rubricScores.practical || 0,
+        workEthic: rubricScores.workEthic || 0,
+      };
+    }
+
+    evaluation.feedback = feedback || "";
+    evaluation.status = "completed";
+    evaluation.submittedAt = new Date();
 
     await evaluation.save();
 
-    await User.findByIdAndUpdate(evaluatorId, {
-      $inc: { reputationScore: 1 },
+    res.json({ 
+      message: "Evaluation submitted successfully!", 
+      submittedAt: evaluation.submittedAt 
     });
 
-    res.status(201).json({ message: 'Evaluation submitted successfully' });
   } catch (err) {
-    console.error(err);
+    console.error("Submission Error:", err);
     next(err);
   }
 };

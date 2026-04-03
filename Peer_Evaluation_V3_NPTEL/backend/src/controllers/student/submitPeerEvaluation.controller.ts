@@ -32,7 +32,6 @@ export const submitPeerEvaluation = async (
       res.status(400).json({ error: "Marks array length must match numQuestions" });
       return;
     }
-    // Validate each mark does not exceed maxMarks
     if (exam.maxMarks && Array.isArray(exam.maxMarks)) {
       for (let i = 0; i < marks.length; i++) {
         if (typeof marks[i] !== "number" || marks[i] < 0 || marks[i] > exam.maxMarks[i]) {
