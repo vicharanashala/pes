@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import axios from "axios";
 import { FiEdit, FiPlus, FiSend } from "react-icons/fi";
 import { FaRegTrashAlt, FaRegFilePdf, FaRegClone } from "react-icons/fa";
+import { API_BASE_URL } from '../../config/api';
 
 
-const PORT = import.meta.env.VITE_BACKEND_PORT || 5000;
 
 interface ToastProps {
   message: string;
@@ -26,6 +26,36 @@ export function Toast({ message, type, onClose }: ToastProps) {
     </div>
   );
 }
+
+const getExamStatus = (startTime: string, endTime: string) => {
+  const now = new Date();
+  const start = new Date(startTime);
+  const end = new Date(endTime);
+
+  if (now < start) return "Upcoming";
+  if (now > end) return "Ended";
+  return "Ongoing";
+};
+
+const getStatusBadgeClasses = (status: string) => {
+  if (status === "Upcoming") return "bg-yellow-100 text-yellow-800";
+  if (status === "Ongoing") return "bg-green-100 text-green-800";
+  return "bg-gray-200 text-gray-700";
+};
+
+const getSimpleCountdown = (target: string, prefix: string) => {
+  const diff = new Date(target).getTime() - Date.now();
+  if (diff <= 0) return null;
+
+  const totalMinutes = Math.floor(diff / 60000);
+  const days = Math.floor(totalMinutes / (60 * 24));
+  const hours = Math.floor((totalMinutes % (60 * 24)) / 60);
+  const minutes = totalMinutes % 60;
+
+  if (days > 0) return `${prefix} in ${days}d ${hours}h`;
+  if (hours > 0) return `${prefix} in ${hours}h ${minutes}m`;
+  return `${prefix} in ${minutes}m`;
+};
 interface Course {
   _id: string;
   name: string;
@@ -38,7 +68,7 @@ interface Exam {
   endTime: string;
   numQuestions: number;
   k: number;
-  // questions?: { q?: string; max?: number; questionText?: string; maxMarks?: number }[];
+  maxMarks?: number[];
 }
 
 export default function TeacherExams() {
@@ -59,7 +89,8 @@ export default function TeacherExams() {
   // Remove questions state, use numQuestions and questionPaperFile
   const [numQuestions, setNumQuestions] = useState<number>(1);
   const [maxMarks, setMaxMarks] = useState<number[]>([0]);
-  const [questionPaperFile, setQuestionPaperFile] = useState<File | null>(null);
+  const [, setQuestionPaperFile] = useState<File | null>(null);
+  const [now, setNow] = useState(Date.now());
 
   // Loading states
   const [allLoading, setAllLoading] = useState(true);
@@ -67,7 +98,7 @@ export default function TeacherExams() {
 
   useEffect(() => {
     axios
-      .get(`http://localhost:${PORT}/api/teacher/courses`, {
+      .get(`${API_BASE_URL}/api/teacher/courses`, {
         headers: { Authorization: `Bearer ${token}` },
       })
       .then((res) => setCourses(res.data.courses))
@@ -77,7 +108,7 @@ export default function TeacherExams() {
   useEffect(() => {
     setAllLoading(true);
     axios
-      .get(`http://localhost:${PORT}/api/teacher/exams`, {
+      .get(`${API_BASE_URL}/api/teacher/exams`, {
         headers: { Authorization: `Bearer ${token}` },
       })
       .then((res) => setAllExams(res.data.exams))
@@ -89,7 +120,7 @@ export default function TeacherExams() {
     if (selectedCourse && selectedBatch) {
       setBatchLoading(true);
       axios
-        .get(`http://localhost:${PORT}/api/teacher/courses/${selectedCourse}/exams`, {
+        .get(`${API_BASE_URL}/api/teacher/courses/${selectedCourse}/exams`, {
           headers: { Authorization: `Bearer ${token}` },
         })
         .then((res) => setExams(res.data.exams))
@@ -101,11 +132,16 @@ export default function TeacherExams() {
     }
   }, [selectedCourse, selectedBatch]);
 
+  useEffect(() => {
+    const interval = setInterval(() => setNow(Date.now()), 60000);
+    return () => clearInterval(interval);
+  }, []);
+
   const refreshExams = async () => {
     if (selectedCourse && selectedBatch) {
       setBatchLoading(true);
       try {
-        const res = await axios.get(`http://localhost:${PORT}/api/teacher/courses/${selectedCourse}/exams`, {
+        const res = await axios.get(`${API_BASE_URL}/api/teacher/courses/${selectedCourse}/exams`, {
           headers: { Authorization: `Bearer ${token}` },
         });
         setExams(res.data.exams);
@@ -117,7 +153,7 @@ export default function TeacherExams() {
     }
     setAllLoading(true);
     try {
-      const resAll = await axios.get(`http://localhost:${PORT}/api/teacher/exams`, {
+      const resAll = await axios.get(`${API_BASE_URL}/api/teacher/exams`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       setAllExams(resAll.data.exams);
@@ -147,7 +183,7 @@ export default function TeacherExams() {
     e.preventDefault();
     try {
       // Always send maxMarks
-      await axios.post(`http://localhost:${PORT}/api/teacher/exams`, {
+      await axios.post(`${API_BASE_URL}/api/teacher/exams`, {
         title,
         startTime,
         endTime,
@@ -172,7 +208,7 @@ export default function TeacherExams() {
     e.preventDefault();
     if (!editExam) return;
     try {
-      await axios.put(`http://localhost:${PORT}/api/teacher/exams/${editExam._id}`, {
+      await axios.put(`${API_BASE_URL}/api/teacher/exams/${editExam._id}`, {
         title,
         startTime,
         endTime,
@@ -212,7 +248,7 @@ export default function TeacherExams() {
 
   const deleteExam = async (id: string) => {
     try {
-      await axios.delete(`http://localhost:${PORT}/api/teacher/exams/${id}`, {
+      await axios.delete(`${API_BASE_URL}/api/teacher/exams/${id}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       await refreshExams();
@@ -232,7 +268,7 @@ export default function TeacherExams() {
   // Generate QR PDFs
   const handleGenerateQRs = async (examId: string) => {
     try {
-      const response = await fetch(`http://localhost:${PORT}/api/teacher/exam/${examId}/generate-qrs`, {
+      const response = await fetch(`${API_BASE_URL}/api/teacher/exam/${examId}/generate-qrs`, {
         method: "GET",
         headers: {
           Authorization: `Bearer ${token}`,
@@ -274,7 +310,7 @@ export default function TeacherExams() {
 
       try {
         const response = await axios.post(
-          `http://localhost:${PORT}/api/teacher/exams/${examId}/upload-scans`,
+          `${API_BASE_URL}/api/teacher/exams/${examId}/upload-scans`,
           formData,
           {
             headers: {
@@ -306,7 +342,7 @@ export default function TeacherExams() {
       formData.append("answerKeyPdf", file);
 
       try {
-        await axios.post(`http://localhost:${PORT}/api/teacher/${examId}/answer-key`, formData, {
+        await axios.post(`${API_BASE_URL}/api/teacher/${examId}/answer-key`, formData, {
           headers: {
             Authorization: `Bearer ${token}`,
             "Content-Type": "multipart/form-data",
@@ -335,7 +371,7 @@ export default function TeacherExams() {
       formData.append("questionPaperPdf", file);
 
       try {
-        await axios.post(`http://localhost:${PORT}/api/teacher/exams/${examId}/question-paper`, formData, {
+        await axios.post(`${API_BASE_URL}/api/teacher/exams/${examId}/question-paper`, formData, {
           headers: {
             Authorization: `Bearer ${token}`,
             "Content-Type": "multipart/form-data",
@@ -353,7 +389,7 @@ export default function TeacherExams() {
     try {
       // First: generate tickets for pending evaluations
       const response = await axios.post(
-        `http://localhost:${PORT}/api/teacher/exams/${examId}/generate-pending`,
+        `${API_BASE_URL}/api/teacher/exams/${examId}/generate-pending`,
         {},
         {
           headers: {
@@ -366,7 +402,7 @@ export default function TeacherExams() {
       // Second: send flagged evaluations for this exam
       try {
         const flaggedRes = await axios.post(
-          `http://localhost:${PORT}/api/teacher/exams/${examId}/send-flagged-evaluations?generateTickets=true`,
+          `${API_BASE_URL}/api/teacher/exams/${examId}/send-flagged-evaluations?generateTickets=true`,
           {},
           {
             headers: {
@@ -420,7 +456,25 @@ export default function TeacherExams() {
         <tbody>
           {data.map((exam) => (
             <tr key={exam._id} className="bg-white hover:bg-[#f6e6ff] transition shadow-sm rounded-xl">
-              <td className="px-4 py-2 font-semibold">{exam.title}</td>
+              <td className="px-4 py-2 font-semibold">
+                <div className="flex flex-col gap-1">
+                  <span>{exam.title}</span>
+                  <span
+                    className={`w-fit rounded-full px-2 py-1 text-xs font-semibold ${getStatusBadgeClasses(
+                      getExamStatus(exam.startTime, exam.endTime)
+                    )}`}
+                  >
+                    {getExamStatus(exam.startTime, exam.endTime)}
+                  </span>
+                  <span className="text-xs font-normal text-gray-500">
+                    {getExamStatus(exam.startTime, exam.endTime) === "Upcoming"
+                      ? getSimpleCountdown(exam.startTime, "Starts")
+                      : getExamStatus(exam.startTime, exam.endTime) === "Ongoing"
+                        ? getSimpleCountdown(exam.endTime, "Ends")
+                        : "Already ended"}
+                  </span>
+                </div>
+              </td>
               <td className="px-4 py-2">{courses.find(c => c._id === (exam as any).course || selectedCourse)?.name || ""}</td>
               <td className="px-4 py-2">
                 {courses.find(c => c._id === (exam as any).course || selectedCourse)
@@ -464,7 +518,7 @@ export default function TeacherExams() {
                   onClick={async () => {
                     try {
                       const res = await axios.post(
-                        `http://localhost:${PORT}/api/teacher/initiate-evaluation`,
+                        `${API_BASE_URL}/api/teacher/initiate-evaluation`,
                         { examId: exam._id },
                         { headers: { Authorization: `Bearer ${token}` } }
                       );
@@ -510,6 +564,7 @@ export default function TeacherExams() {
   const isFiltered = !!(selectedCourse && selectedBatch);
   const isLoading = isFiltered ? batchLoading : allLoading;
   const data = isFiltered ? exams : allExams;
+  void now;
 
   return (
     <div className="flex flex-col items-center w-full min-h-screen pt-10 px-6 pb-20"
@@ -872,4 +927,5 @@ export default function TeacherExams() {
     </div>
   );
 }
+
 

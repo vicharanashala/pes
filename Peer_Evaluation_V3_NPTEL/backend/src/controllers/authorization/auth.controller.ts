@@ -1,5 +1,6 @@
-import { Request, Response } from 'express';
+import type { Request, Response } from 'express';
 import { User } from '../../models/User.ts';
+import { Batch } from '../../models/Batch.ts';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import nodemailer from 'nodemailer';
@@ -7,46 +8,110 @@ import nodemailer from 'nodemailer';
 const JWT_SECRET = process.env.JWT_SECRET || 'pes-secret';
 const OTP_STORE = new Map<string, string>();
 const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:5173';
+const RESEND_API_KEY = process.env.RESEND_API_KEY;
+const RESEND_FROM = process.env.RESEND_FROM;
 
-export const sendOtpEmail = async (req: Request, res: Response) : Promise<void> => {
-  const { email } = req.body;
-  if (!email)
-  { 
+const createMailTransporter = () => {
+  const mailUser = process.env.MAIL_SENDER;
+  const mailPassword = process.env.MAIL_PASSWORD;
+
+  if (!mailUser || !mailPassword) {
+    throw new Error('MAIL_SENDER and MAIL_PASSWORD must be configured');
+  }
+
+  return nodemailer.createTransport({
+    service: 'gmail',
+    auth: {
+      user: mailUser,
+      pass: mailPassword,
+    }
+  });
+};
+
+const sendWithResend = async (to: string, subject: string, html: string) => {
+  if (!RESEND_API_KEY || !RESEND_FROM) {
+    throw new Error('RESEND_API_KEY and RESEND_FROM must be configured');
+  }
+
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${RESEND_API_KEY}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      from: RESEND_FROM,
+      to,
+      subject,
+      html,
+    }),
+  });
+
+  if (!response.ok) {
+    const payload = await response.text();
+    throw new Error(`Resend failed: ${response.status} ${payload}`);
+  }
+};
+
+const sendOtpMessage = async (to: string, otp: string) => {
+  const subject = 'Your OTP Code';
+  const html = `<h3>Your OTP is <span style="color:blue">${otp}</span></h3>`;
+
+  if (RESEND_API_KEY) {
+    await sendWithResend(to, subject, html);
+    return;
+  }
+
+  const transporter = createMailTransporter();
+  const mailSender = process.env.MAIL_SENDER!;
+
+  await transporter.sendMail({
+    from: `"OTP Verification" <${mailSender}>`,
+    to,
+    subject,
+    html,
+  });
+};
+
+export const sendOtpEmail = async (req: Request, res: Response): Promise<void> => {
+  const normalizedEmail = req.body?.email?.trim().toLowerCase();
+
+  if (!normalizedEmail) {
     res.status(400).json({ message: 'Email is required' });
     return;
   }
 
+  const existingUser = await User.findOne({ email: normalizedEmail });
+  if (existingUser) {
+    res.status(409).json({ message: 'Email is already registered' });
+    return;
+  }
+
   const otp = Math.floor(100000 + Math.random() * 900000).toString();
-  OTP_STORE.set(email, otp);
+  OTP_STORE.set(normalizedEmail, otp);
 
-  // Configure transporter
-  const transporter = nodemailer.createTransport({
-    service: 'gmail',
-    auth: {
-      user: process.env.MAIL_SENDER || "noreplypeerevaluationsystem@gmail.com",      
-      pass: process.env.MAIL_PASSWORD ||  "twmnfoksvgwfcegh"   
-    }
-  });
-
-  // Email options
-  const mailOptions = {
-    from: `"OTP Verification" <noreplypeerevaluationsystem@gmail.com>`,
-    to: email,
-    subject: 'Your OTP Code',
-    html: `<h3>Your OTP is <span style="color:blue">${otp}</span></h3>`
-  };
+  if (process.env.OTP_EMAIL_DISABLED === "true") {
+    res.status(200).json({ message: "OTP generated (email disabled)", otp });
+    return;
+  }
 
   try {
-    await transporter.sendMail(mailOptions);
+    await sendOtpMessage(normalizedEmail, otp);
+
     res.status(200).json({ message: 'OTP sent successfully' });
   } catch (error) {
     console.error(error);
+    if (process.env.OTP_EMAIL_FALLBACK === "true") {
+      res.status(200).json({ message: "OTP generated (email failed)", otp });
+      return;
+    }
     res.status(500).json({ message: 'Failed to send OTP' });
   }
 };
 
 export const verifyOtp = async (req: Request, res: Response): Promise<void> => {
-  const { email, otp } = req.body;
+  const email = req.body?.email?.trim().toLowerCase();
+  const { otp } = req.body;
   const savedOtp = OTP_STORE.get(email);
 
   if (String(otp) === String(savedOtp)) {
@@ -59,11 +124,17 @@ export const verifyOtp = async (req: Request, res: Response): Promise<void> => {
 
 export const registerUser = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { name, email, password, role } = req.body;
+    const { name, password, role } = req.body;
+    const email = req.body?.email?.trim().toLowerCase();
+
+    if (!email) {
+      res.status(400).json({ error: 'Email is required' });
+      return;
+    }
 
     const existing = await User.findOne({ email });
     if (existing) {
-      res.status(400).json({ error: 'User already exists' });
+      res.status(409).json({ error: 'User already exists' });
       return;
     }
 
@@ -77,26 +148,34 @@ export const registerUser = async (req: Request, res: Response): Promise<void> =
 
     const token = jwt.sign({ id: newUser._id, role: newUser.role }, JWT_SECRET, { expiresIn: '7d' });
 
-    res.status(201).json({ message: 'User registered successfully', token, role: newUser.role });
+    res.status(201).json({
+      message: 'User registered successfully',
+      token,
+      role: newUser.role,
+      isTA: false,
+      user: {
+        id: newUser._id,
+        name: newUser.name,
+        email: newUser.email,
+        role: newUser.role,
+      },
+    });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Registration failed' });
   }
 };
 
-import { Batch } from '../../models/Batch.ts'; // ✅ Add this import if not present
-
 export const loginUser = async (req: Request, res: Response): Promise<void> => {
   try {
     const { email, password } = req.body;
-    const user = await User.findOne({ email });
+    const user = await User.findOne({ email: email?.trim().toLowerCase() });
 
     if (!user || !(await bcrypt.compare(password, user.password))) {
       res.status(401).json({ error: 'Invalid email or password' });
       return;
     }
 
-    // 🔍 Check if the user is a TA in any batch
     const isTA = await Batch.exists({ ta: user._id });
 
     const token = jwt.sign({ id: user._id, role: user.role }, JWT_SECRET, {
@@ -104,7 +183,7 @@ export const loginUser = async (req: Request, res: Response): Promise<void> => {
     });
 
     res.json({
-      message: "Login successful",
+      message: 'Login successful',
       token,
       role: user.role,
       isTA: Boolean(isTA),
@@ -112,6 +191,7 @@ export const loginUser = async (req: Request, res: Response): Promise<void> => {
         id: user._id,
         name: user.name,
         email: user.email,
+        role: user.role,
       },
     });
   } catch (err) {
@@ -121,7 +201,7 @@ export const loginUser = async (req: Request, res: Response): Promise<void> => {
 };
 
 export const forgotPassword = async (req: Request, res: Response) => {
-  const { email } = req.body;
+  const email = req.body?.email?.trim().toLowerCase();
 
   try {
     const user = await User.findOne({ email });
@@ -130,24 +210,14 @@ export const forgotPassword = async (req: Request, res: Response) => {
       return;
     }
 
-    // Generate a password reset token (valid for 15 mins)
     const token = jwt.sign({ id: user._id }, JWT_SECRET, { expiresIn: '15m' });
-
-    // Reset link
-    //const resetLink = `${FRONTEND_URL}/reset-password/${token}`;
     const resetLink = `${FRONTEND_URL}/reset-password?token=${token}`;
 
-    // Send email
-    const transporter = nodemailer.createTransport({
-        service: 'gmail',
-        auth: {
-          user: process.env.MAIL_SENDER || "noreplypeerevaluationsystem@gmail.com",      
-          pass: process.env.MAIL_PASSWORD ||  "twmnfoksvgwfcegh"   
-        }
-      });
+    const transporter = createMailTransporter();
+    const mailSender = process.env.MAIL_SENDER!;
 
     await transporter.sendMail({
-      from: `"Password Reset" <noreplypeerevaluationsystem@gmail.com>`,
+      from: `"Password Reset" <${mailSender}>`,
       to: email,
       subject: 'Reset your password',
       html: `
@@ -165,12 +235,11 @@ export const forgotPassword = async (req: Request, res: Response) => {
   }
 };
 
-// Reset password controller
 export const resetPassword = async (req: Request, res: Response) => {
   const { token, newPassword } = req.body;
 
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET as string) as { id: string };
+    const decoded = jwt.verify(token, JWT_SECRET) as { id: string };
 
     const user = await User.findById(decoded.id);
     if (!user) {

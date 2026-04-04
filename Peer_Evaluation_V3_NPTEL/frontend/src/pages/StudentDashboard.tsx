@@ -13,8 +13,9 @@ import ViewMarks from "../components/student/ViewMarks";
 import DashboardOverview from "../components/student/DashboardOverview";
 import PeerEvaluationsPending from "../components/student/PeerEvaluationsPending";
 import EnrollmentSection from "../components/student/EnrollmentSection";
+import NotificationBell from "../components/notifications/NotificationBell";
+import { API_BASE_URL } from '../config/api';
 
-const PORT = import.meta.env.VITE_BACKEND_PORT || 5000;
 
 const lightPalette = {
     'bg-primary': '#FFFBF6', 'bg-secondary': '#FFFAF2',
@@ -60,7 +61,7 @@ const StudentDashboard = () => {
     useEffect(() => {
         if (!token) navigate('/');
         else {
-            axios.get(`http://localhost:${PORT}/api/student/profile`, {
+            axios.get(`${API_BASE_URL}/api/student/profile`, {
                 headers: { Authorization: `Bearer ${token}` },
             }).then(res => setProfileData(res.data)).catch(console.error);
         }
@@ -132,6 +133,7 @@ const StudentDashboard = () => {
             <div className="flex-1 overflow-y-auto p-6 relative">
                 {/* Top Right Profile Icon and TA Dashboard Button */}
                 <div className="absolute top-6 right-6 flex items-center gap-4 z-40">
+                    <NotificationBell currentPalette={currentPalette} />
                     {/* Profile Icon */}
                     <div className="relative">
                         <button
@@ -221,3 +223,5 @@ const StudentDashboard = () => {
 };
 
 export default StudentDashboard;
+
+

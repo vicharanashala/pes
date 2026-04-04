@@ -1,4 +1,5 @@
-import { Router, Request, Response } from 'express';
+import express from 'express';
+import type { Request, Response } from 'express';
 import { deleteCourseAndBatches } from "../../controllers/admin/course.controller.ts";
 import { createBatchWithNames } from "../../controllers/admin/course.controller.ts";
 import {
@@ -20,7 +21,7 @@ import { authMiddleware } from "../../middlewares/authMiddleware.ts";
 import { authorizeRoles } from "../../middlewares/authorizeRoles.ts";   
 import { User } from '../../models/User.ts'; 
 
-const router = Router();
+const router = express.Router();
 
 
 //kept few middleware in comments for testing purpose
@@ -29,7 +30,7 @@ const router = Router();
 router.post("/courses",authMiddleware,authorizeRoles("admin"),addCourse);
 //router.put("/courses/:courseId",authMiddleware,authorizeRoles("admin"),updateCourse);
 
-router.get('/users', async (_req: Request, res: Response) => {
+router.get('/users', authMiddleware, authorizeRoles("admin"), async (_req: Request, res: Response) => {
   try {
     const users = await User.find().select('name email role');
     res.json(users);
@@ -51,9 +52,9 @@ router.get('/courses/',authMiddleware,authorizeRoles("admin"), getAllCourses);
 router.delete("/batches/:id",authMiddleware,authorizeRoles("admin"),deleteBatch);
 router.get('/batches/',authMiddleware,authorizeRoles("admin"), getAllBatches);
 //router.get('/batches/:id',authMiddleware,authorizeRoles("admin"), getBatchById);
-router.post("/update-role", updateStudentTaRole);
-router.post('/create-batch-with-names', createBatchWithNames);
-router.delete("/:courseId", deleteCourseAndBatches);
+router.post("/update-role", authMiddleware, authorizeRoles("admin"), updateStudentTaRole);
+router.post('/create-batch-with-names', authMiddleware, authorizeRoles("admin"), createBatchWithNames);
+router.delete("/:courseId", authMiddleware, authorizeRoles("admin"), deleteCourseAndBatches);
 export default router;
 
 
