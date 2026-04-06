@@ -36,6 +36,7 @@ import { generateQrPdfBundle } from "../../controllers/teacher/generateExamQrPdf
 import { handleBulkUploadScans } from "../../controllers/teacher/handleBulkUploadScans.controller.ts";
 import { generateTicketsForPendingEvaluations } from "../../controllers/teacher/markUnevaluated.controller.ts";
 import { generateEvaluationStatistics } from "../../controllers/teacher/statistics.controller.ts";
+import { exportExamResults } from "../../controllers/teacher/exportResults.controller.ts";
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage() });
@@ -54,6 +55,7 @@ router.get("/exams/:examId", authMiddleware, getSingleExam);
 router.put("/exams/:examId", authMiddleware, updateExam);
 router.delete("/exams/:examId", authMiddleware, deleteExam);
 router.get("/exams/:examId/submissions", authMiddleware, getExamSubmissions);
+router.get("/exams/:examId/export-results", authMiddleware, exportExamResults);
 router.post(
   "/exams/:examId/question-paper",
   authMiddleware,
