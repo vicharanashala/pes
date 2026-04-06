@@ -481,8 +481,10 @@ const AdminDashboard = () => {
   };
 
   const handleLogout = () => {
+    const isDark = localStorage.getItem("darkMode");
     localStorage.clear();
-    navigate('/');
+    if (isDark) localStorage.setItem("darkMode", isDark);
+    window.location.href = "/login";
   };
 
   const SidebarLink = useMemo(() => ({ tabName, icon: IconSVG, text }: { tabName: Tab, icon: React.ReactNode, text: string }) => (

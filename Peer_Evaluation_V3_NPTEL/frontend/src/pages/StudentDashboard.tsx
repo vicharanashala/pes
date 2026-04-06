@@ -67,8 +67,10 @@ const StudentDashboard = () => {
     }, [token, navigate]);
 
     const handleLogout = () => {
-        localStorage.removeItem("token");
-        navigate("/login");
+        const isDark = localStorage.getItem("darkMode");
+        localStorage.clear();
+        if (isDark) localStorage.setItem("darkMode", isDark);
+        window.location.href = "/login";
     };
 
     const renderContent = () => {

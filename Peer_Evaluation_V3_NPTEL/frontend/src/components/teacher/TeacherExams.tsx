@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
-import { FiEdit, FiPlus, FiSend } from "react-icons/fi";
+import { FiEdit, FiPlus, FiSend, FiDownload } from "react-icons/fi";
 import { FaRegTrashAlt, FaRegFilePdf, FaRegClone } from "react-icons/fa";
 
 
@@ -38,6 +38,7 @@ interface Exam {
   endTime: string;
   numQuestions: number;
   k: number;
+  maxMarks?: number[];
   // questions?: { q?: string; max?: number; questionText?: string; maxMarks?: number }[];
 }
 
@@ -401,6 +402,37 @@ export default function TeacherExams() {
     }
   };
 
+  // Export Results as Excel
+  const handleExportResults = async (examId: string) => {
+    try {
+      const response = await fetch(`http://localhost:${PORT}/api/teacher/exams/${examId}/export-results`, {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error || "Failed to export results");
+      }
+
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+
+      const a = document.createElement("a");
+      a.href = url;
+      const disposition = response.headers.get("Content-Disposition");
+      const filenameMatch = disposition?.match(/filename="?(.+?)"?$/);
+      a.download = filenameMatch ? filenameMatch[1] : `Exam_Results_${examId}.xlsx`;
+      a.click();
+      window.URL.revokeObjectURL(url);
+      toastAction("Results exported successfully!", "success");
+    } catch (err: any) {
+      toastAction(err.message || "Export failed", "error");
+    }
+  };
+
   // Table: always white background, colored actions
   function renderExamTable(data: Exam[]) {
     return (
@@ -497,6 +529,13 @@ export default function TeacherExams() {
                   title="Generate Tickets for Pending Evaluations"
                 >
                   <FaRegFilePdf className="text-red-600 text-lg" />
+                </button>
+                <button
+                  onClick={() => handleExportResults(exam._id)}
+                  className="p-2 bg-teal-100 rounded-full hover:bg-teal-200 shadow"
+                  title="Export Results (Excel)"
+                >
+                  <FiDownload className="text-teal-700 text-lg" />
                 </button>
 
               </td>
