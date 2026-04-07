@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "dev": "nodemon --exec node --loader ts-node/esm src/server.ts"
+    "dev": "nodemon --exec node --loader ts-node/esm src/server.ts",
+    "reset:dashboard-seed": "node --loader ts-node/esm src/scripts/resetDashboardSeed.ts"
   },
   "keywords": [],
   "author": "",

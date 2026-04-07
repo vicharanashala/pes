@@ -15,7 +15,7 @@ export const getPendingEvaluations = async (
 
     const pending = await Evaluation.find({
       evaluator: studentId,
-      status: "pending",
+      status: { $in: ["pending", "overdue"] },
     })
       .populate({
         path: "exam",
@@ -65,6 +65,8 @@ export const getPendingEvaluations = async (
               ? `http://localhost:${PORT}/api/student/answer-key/${exam._id}`
               : null,
           deadline: ev.deadline,
+          status: ev.status,
+          reassignmentCount: ev.reassignmentCount,
           reassigned: ev.reassignmentCount > 0,
         };
       })

@@ -38,6 +38,7 @@ interface Exam {
   endTime: string;
   numQuestions: number;
   k: number;
+  maxMarks?: number[];
   // questions?: { q?: string; max?: number; questionText?: string; maxMarks?: number }[];
 }
 
@@ -51,10 +52,13 @@ export default function TeacherExams() {
   const [allExams, setAllExams] = useState<Exam[]>([]);
   const [isCreateOpen, setCreateOpen] = useState(false);
   const [isEditOpen, setEditOpen] = useState(false);
+  const [isDeadlineOpen, setDeadlineOpen] = useState(false);
   const [editExam, setEditExam] = useState<Exam | null>(null);
+  const [selectedEvaluationExam, setSelectedEvaluationExam] = useState<Exam | null>(null);
   const [title, setTitle] = useState("");
   const [startTime, setStartTime] = useState("");
   const [endTime, setEndTime] = useState("");
+  const [evaluationDeadline, setEvaluationDeadline] = useState("");
   const [k, setK] = useState(1);
   // Remove questions state, use numQuestions and questionPaperFile
   const [numQuestions, setNumQuestions] = useState<number>(1);
@@ -138,6 +142,12 @@ export default function TeacherExams() {
     setQuestionPaperFile(null);
   };
 
+  const resetDeadlineForm = () => {
+    setSelectedEvaluationExam(null);
+    setEvaluationDeadline("");
+    setDeadlineOpen(false);
+  };
+
   // Toast for ALL actions
   const toastAction = (message: string, type: "success" | "error" = "success") => {
     setToast({ message, type });
@@ -165,6 +175,26 @@ export default function TeacherExams() {
       toastAction("Exam created successfully!", "success");
     } catch (error: any) {
       toastAction(error.response?.data?.message || "Exam creation failed", "error");
+    }
+  };
+
+  const handleInitiateEvaluation = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedEvaluationExam || !evaluationDeadline) {
+      toastAction("Please choose an evaluation deadline", "error");
+      return;
+    }
+
+    try {
+      const res = await axios.post(
+        `http://localhost:${PORT}/api/teacher/initiate-evaluation`,
+        { examId: selectedEvaluationExam._id, deadline: evaluationDeadline },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      toastAction(res.data.message || "Evaluation initiated", "success");
+      resetDeadlineForm();
+    } catch (err: any) {
+      toastAction(err.response?.data?.message || "Error initiating evaluation", "error");
     }
   };
 
@@ -461,17 +491,10 @@ export default function TeacherExams() {
                 </button>
                 <button
                   title="Initiate Peer Evaluation"
-                  onClick={async () => {
-                    try {
-                      const res = await axios.post(
-                        `http://localhost:${PORT}/api/teacher/initiate-evaluation`,
-                        { examId: exam._id },
-                        { headers: { Authorization: `Bearer ${token}` } }
-                      );
-                      toastAction(res.data.message || "Evaluation initiated", "success");
-                    } catch (err: any) {
-                      toastAction(err.response?.data?.message || "Error initiating evaluation", "error");
-                    }
+                  onClick={() => {
+                    setSelectedEvaluationExam(exam);
+                    setEvaluationDeadline("");
+                    setDeadlineOpen(true);
                   }}
                   className="p-2 bg-green-100 rounded-full hover:bg-green-200 shadow"
                 >
@@ -862,6 +885,54 @@ export default function TeacherExams() {
                 type="button"
                 className="bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-xl px-8 py-2 font-semibold"
                 onClick={() => setEditOpen(false)}
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {isDeadlineOpen && selectedEvaluationExam && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30">
+          <form
+            className="bg-white rounded-2xl shadow-xl px-8 py-8 flex flex-col gap-5 w-[520px] max-w-full border-2 border-green-300"
+            onSubmit={handleInitiateEvaluation}
+          >
+            <h2 className="text-xl font-bold text-green-800 text-center">Set Evaluation Deadline</h2>
+            <p className="text-sm text-gray-600 text-center">
+              Choose the deadline for peer evaluation tasks for <span className="font-semibold">{selectedEvaluationExam.title}</span>.
+            </p>
+            <div>
+              <label className="font-semibold text-green-700">Evaluation Deadline</label>
+              <div className="flex gap-2 mt-2">
+                <input
+                  type="datetime-local"
+                  className="w-full border-2 border-green-300 px-4 py-2 rounded-xl"
+                  value={evaluationDeadline}
+                  onChange={(e) => setEvaluationDeadline(e.target.value)}
+                  required
+                />
+                <button
+                  type="button"
+                  className="bg-green-100 text-green-800 px-3 rounded-lg font-semibold"
+                  onClick={() => setToday(setEvaluationDeadline)}
+                >
+                  Now
+                </button>
+              </div>
+            </div>
+            <div className="flex gap-4 mt-2 items-center justify-center">
+              <button
+                type="submit"
+                className="bg-green-600 hover:bg-green-700 text-white rounded-xl px-8 py-2 font-semibold"
+              >
+                Start Peer Evaluation
+              </button>
+              <button
+                type="button"
+                className="bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-xl px-8 py-2 font-semibold"
+                onClick={resetDeadlineForm}
               >
                 Cancel
               </button>

@@ -3,6 +3,16 @@ import { User } from '../models/User.ts';
 import { Notification } from '../models/Notification.ts';
 import { Types } from 'mongoose';
 
+const parsedEscalationThreshold = Number.parseInt(
+  process.env.ESCALATION_REASSIGNMENT_THRESHOLD ?? '3',
+  10
+);
+
+export const ESCALATION_REASSIGNMENT_THRESHOLD =
+  Number.isFinite(parsedEscalationThreshold) && parsedEscalationThreshold >= 0
+    ? parsedEscalationThreshold
+    : 3;
+
 export class EvaluationService {
   
   static async applyAccountabilityPenalty(userId: Types.ObjectId) {
@@ -29,6 +39,11 @@ export class EvaluationService {
     }
 
     await student.save();
+
+    await Notification.create({
+      recipient: student._id,
+      message: `You missed an evaluation deadline. Your accountability record has been updated.`,
+    });
   }
 
   static async findStudentForReassignment(examId: Types.ObjectId, excludedUserIds: Types.ObjectId[]) {
@@ -44,30 +59,47 @@ export class EvaluationService {
     return potentials[0]; // Returns the student with the lowest assigned count
   }
 
-  static async reassignTask(evaluationId: Types.ObjectId) {
+  static async markTaskOverdue(evaluationId: Types.ObjectId) {
+    const evaluation = await Evaluation.findById(evaluationId);
+    if (!evaluation || evaluation.status !== 'pending') return null;
+
+    evaluation.status = 'overdue';
+    await evaluation.save();
+    return evaluation;
+  }
+
+  static async reassignTask(evaluationId: Types.ObjectId, options?: { override?: boolean }) {
     const evaluation = await Evaluation.findById(evaluationId);
     if (!evaluation) return null;
 
-    if (evaluation.status !== 'pending') return null;
+    const override = options?.override === true;
 
-    console.log(`[Reassignment] Processing overdue evaluation ${evaluation._id}`);
+    if (!override && !['pending', 'overdue'].includes(evaluation.status)) return null;
+
+    console.log(`[Reassignment] Processing evaluation ${evaluation._id}${override ? ' with admin override' : ''}`);
 
     // Track the previous evaluator for penalties
     const previousEvaluatorId = evaluation.evaluator;
 
-    // Apply penalties to the student who missed the deadline
-    await this.applyAccountabilityPenalty(previousEvaluatorId);
+    // Apply penalties only for regular reassignment flows, not manual overrides.
+    if (!override) {
+      await this.applyAccountabilityPenalty(previousEvaluatorId);
+    }
 
     // Prevent infinite reassignment loops
-    if (evaluation.reassignmentCount >= 3) {
-      console.log(`[Escalation] Task ${evaluation._id} has been reassigned 3 times. Escalating to TA/Teacher.`);
+    if (!override && evaluation.reassignmentCount >= ESCALATION_REASSIGNMENT_THRESHOLD) {
+      console.log(
+        `[Escalation] Task ${evaluation._id} reached the reassignment threshold (${ESCALATION_REASSIGNMENT_THRESHOLD}). Escalating to TA/Teacher.`
+      );
       evaluation.status = 'escalated';
       await evaluation.save();
       return null;
     }
 
     // Add current to history
-    evaluation.evaluatorsHistory.push(previousEvaluatorId);
+    if (!evaluation.evaluatorsHistory.some((id) => id.toString() === previousEvaluatorId.toString())) {
+      evaluation.evaluatorsHistory.push(previousEvaluatorId);
+    }
 
     // Find new student
     const newStudent = await this.findStudentForReassignment(
@@ -77,12 +109,15 @@ export class EvaluationService {
 
     if (!newStudent) {
       console.log(`[Escalation] Could not find any student to reassign task ${evaluation._id}.`);
+      evaluation.status = 'escalated';
+      await evaluation.save();
       return null;
     }
 
     // Assign to new student
     evaluation.evaluator = newStudent._id as Types.ObjectId;
     evaluation.reassignmentCount += 1;
+    evaluation.status = 'pending';
     
     // Extend deadline by another 24 hours
     const newDeadline = new Date();

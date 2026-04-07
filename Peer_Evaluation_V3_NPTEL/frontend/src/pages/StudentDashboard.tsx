@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
     FiMenu, FiLogOut, FiHome, FiBook, FiUsers, FiCheckCircle, FiUploadCloud, FiUser, FiSun, FiMoon, FiBell
 } from 'react-icons/fi';
@@ -50,8 +50,10 @@ const StudentDashboard = () => {
     const [showProfilePopup, setShowProfilePopup] = useState(false);
     const [showNotifications, setShowNotifications] = useState(false);
     const [profileData, setProfileData] = useState({ name: "", email: "", role: "", isTA: false });
+    const [warningPopup, setWarningPopup] = useState<any | null>(null);
 
     const navigate = useNavigate();
+    const location = useLocation();
     const currentPalette = getColors(darkMode);
 
     useEffect(() => {
@@ -62,7 +64,7 @@ const StudentDashboard = () => {
     const { data: notifications = [], refetch: refetchNotifications } = useQuery({
         queryKey: ['notifications'],
         queryFn: async () => {
-            const { data } = await axios.get(`http://localhost:${PORT}/api/student/notifications`, {
+            const { data } = await axios.get(`http://localhost:${PORT}/api/notifications`, {
                 headers: { Authorization: `Bearer ${token}` }
             });
             return data.notifications || [];
@@ -73,9 +75,12 @@ const StudentDashboard = () => {
     const unreadCount = notifications.filter((n: any) => !n.read).length;
 
     const markAsRead = async (id: string) => {
-        await axios.put(`http://localhost:${PORT}/api/student/notifications/${id}/read`, {}, {
+        await axios.put(`http://localhost:${PORT}/api/notifications/read`, { id }, {
             headers: { Authorization: `Bearer ${token}` }
         });
+        if (warningPopup?._id === id) {
+            setWarningPopup(null);
+        }
         refetchNotifications();
     };
 
@@ -87,6 +92,28 @@ const StudentDashboard = () => {
             }).then(res => setProfileData(res.data)).catch(console.error);
         }
     }, [token, navigate]);
+
+    useEffect(() => {
+        const params = new URLSearchParams(location.search);
+        const tab = params.get('tab');
+        if (tab === 'peerEvaluation') {
+            setActiveMenu('peerEvaluation');
+            setSelectedCourseId(null);
+        }
+    }, [location.search]);
+
+    useEffect(() => {
+        const missedDeadlineNotification = notifications.find(
+            (notification: any) =>
+                !notification.read &&
+                typeof notification.message === 'string' &&
+                notification.message.includes('missed an evaluation deadline')
+        );
+
+        if (missedDeadlineNotification) {
+            setWarningPopup(missedDeadlineNotification);
+        }
+    }, [notifications]);
 
     const handleLogout = () => {
         localStorage.removeItem("token");
@@ -152,6 +179,36 @@ const StudentDashboard = () => {
 
             {/* Main Content + Top Bar */}
             <div className="flex-1 overflow-y-auto p-6 relative">
+                {warningPopup && (
+                    <div
+                        className="fixed top-24 right-6 z-50 w-96 max-w-[calc(100vw-2rem)] rounded-2xl border p-4 shadow-xl"
+                        style={{
+                            backgroundColor: darkMode ? '#3a1010' : '#fff4f4',
+                            borderColor: darkMode ? '#b91c1c' : '#fca5a5',
+                            color: darkMode ? '#fee2e2' : '#7f1d1d',
+                        }}
+                    >
+                        <div className="flex items-start justify-between gap-3">
+                            <div>
+                                <p className="text-xs font-bold uppercase tracking-wider mb-1">Warning</p>
+                                <p className="text-sm font-semibold">{warningPopup.message}</p>
+                                <p className="text-xs mt-2 opacity-80">
+                                    {new Date(warningPopup.createdAt).toLocaleString()}
+                                </p>
+                            </div>
+                            <button
+                                onClick={() => markAsRead(warningPopup._id)}
+                                className="px-3 py-1 rounded-lg text-xs font-semibold"
+                                style={{
+                                    backgroundColor: darkMode ? '#7f1d1d' : '#fecaca',
+                                    color: darkMode ? '#fee2e2' : '#7f1d1d',
+                                }}
+                            >
+                                Dismiss
+                            </button>
+                        </div>
+                    </div>
+                )}
                 {/* Top Right Profile & Notifications Icon */}
                 <div className="absolute top-6 right-6 flex items-center gap-4 z-40">
                     

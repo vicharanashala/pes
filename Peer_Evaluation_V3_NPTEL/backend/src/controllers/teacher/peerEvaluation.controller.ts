@@ -13,7 +13,7 @@ export const initiatePeerEvaluation = async (
 ): Promise<void> => {
   try {
     const teacherId = req.user?._id;
-    const { examId } = req.body;
+    const { examId, deadline } = req.body;
 
     if (!teacherId || req.user.role !== "teacher") {
       res.status(403).json({ message: "Only teachers can initiate evaluation." });
@@ -59,6 +59,12 @@ export const initiatePeerEvaluation = async (
 
     await Evaluation.deleteMany({ exam: examId });
 
+    const parsedDeadline = deadline ? new Date(deadline) : null;
+    if (!parsedDeadline || Number.isNaN(parsedDeadline.getTime())) {
+      res.status(400).json({ message: "A valid evaluation deadline is required." });
+      return;
+    }
+
     const evalsToInsert = pairs.map(([evaluator, evaluatee]) => ({
       exam: examId,
       evaluator,
@@ -67,6 +73,9 @@ export const initiatePeerEvaluation = async (
       feedback: '',
       status: 'pending',
       flagged: false,
+      deadline: parsedDeadline,
+      evaluatorsHistory: [],
+      reassignmentCount: 0,
     }));
 
     await Evaluation.insertMany(evalsToInsert);
