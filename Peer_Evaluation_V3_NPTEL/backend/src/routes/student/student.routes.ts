@@ -28,6 +28,7 @@ import {
 } from "../../controllers/student/enrollment.controller.ts";
 import { getAnswerKeyPdf } from "../../controllers/student/answerKeyPdf.controller.ts";
 import { getQuestionPaperPdf } from "../../controllers/student/questionPaperPdf.controller.ts";
+import { getNotifications, markNotificationRead } from "../../controllers/student/notification.controller.ts";
 const router = Router();
 const upload = multer();
 
@@ -61,4 +62,6 @@ router.get("/all-courses", authMiddleware, getAllCourses);
 router.get("/batches-by-course", authMiddleware, getBatchesByCourse);
 router.get("/answer-key/:examId", authMiddleware, getAnswerKeyPdf);
 router.get("/question-paper/:examId", authMiddleware, getQuestionPaperPdf);
+router.get("/notifications", authMiddleware, getNotifications as any);
+router.put("/notifications/:id/read", authMiddleware, markNotificationRead as any);
 export default router;

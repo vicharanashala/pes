@@ -6,7 +6,7 @@ export interface IEvaluation extends Document {
   evaluatee: Types.ObjectId;
   marks: number[];
   feedback: string;
-  status: 'pending' | 'completed';
+  status: 'pending' | 'completed' | 'escalated';
   flagged: boolean;
   deadline: Date;
   evaluatorsHistory: Types.ObjectId[];
@@ -19,7 +19,7 @@ const evaluationSchema = new Schema<IEvaluation>({
   evaluatee: { type: Schema.Types.ObjectId, ref: 'User', required: true },
   marks: [{ type: Number, required: true }],
   feedback: { type: String },
-  status: { type: String, enum: ['pending', 'completed'], default: 'pending' },
+  status: { type: String, enum: ['pending', 'completed', 'escalated'], default: 'pending' },
   flagged: { type: Boolean, default: false },
   deadline: { type: Date, required: true },
   evaluatorsHistory: [{ type: Schema.Types.ObjectId, ref: 'User' }],

@@ -1,10 +1,11 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-    FiMenu, FiLogOut, FiHome, FiBook, FiUsers, FiCheckCircle, FiUploadCloud, FiUser, FiSun, FiMoon,
+    FiMenu, FiLogOut, FiHome, FiBook, FiUsers, FiCheckCircle, FiUploadCloud, FiUser, FiSun, FiMoon, FiBell
 } from 'react-icons/fi';
 import { motion } from "framer-motion";
 import axios from 'axios';
+import { useQuery } from '@tanstack/react-query';
 
 import ProfileSection from "../components/student/ProfileSection";
 import CourseList from "../components/student/CourseList";
@@ -47,6 +48,7 @@ const StudentDashboard = () => {
     const [showSidebar, setShowSidebar] = useState(true);
     const [logoutDialog, setLogoutDialog] = useState(false);
     const [showProfilePopup, setShowProfilePopup] = useState(false);
+    const [showNotifications, setShowNotifications] = useState(false);
     const [profileData, setProfileData] = useState({ name: "", email: "", role: "", isTA: false });
 
     const navigate = useNavigate();
@@ -56,6 +58,26 @@ const StudentDashboard = () => {
         if (darkMode) document.documentElement.classList.add('dark');
         else document.documentElement.classList.remove('dark');
     }, [darkMode]);
+
+    const { data: notifications = [], refetch: refetchNotifications } = useQuery({
+        queryKey: ['notifications'],
+        queryFn: async () => {
+            const { data } = await axios.get(`http://localhost:${PORT}/api/student/notifications`, {
+                headers: { Authorization: `Bearer ${token}` }
+            });
+            return data.notifications || [];
+        },
+        enabled: !!token,
+        refetchInterval: 30000 // Poll every 30 seconds
+    });
+    const unreadCount = notifications.filter((n: any) => !n.read).length;
+
+    const markAsRead = async (id: string) => {
+        await axios.put(`http://localhost:${PORT}/api/student/notifications/${id}/read`, {}, {
+            headers: { Authorization: `Bearer ${token}` }
+        });
+        refetchNotifications();
+    };
 
     useEffect(() => {
         if (!token) navigate('/');
@@ -130,12 +152,54 @@ const StudentDashboard = () => {
 
             {/* Main Content + Top Bar */}
             <div className="flex-1 overflow-y-auto p-6 relative">
-                {/* Top Right Profile Icon and TA Dashboard Button */}
+                {/* Top Right Profile & Notifications Icon */}
                 <div className="absolute top-6 right-6 flex items-center gap-4 z-40">
+                    
+                    {/* Notifications Dropdown */}
+                    <div className="relative">
+                        <button
+                            onClick={() => { setShowNotifications(!showNotifications); setShowProfilePopup(false); }}
+                            className="relative h-12 w-12 rounded-full flex items-center justify-center shadow-md border-2"
+                            style={{ backgroundColor: currentPalette['bg-secondary'], color: currentPalette['text-dark'], borderColor: currentPalette['border-soft'] }}
+                        >
+                            <FiBell className="w-6 h-6" />
+                            {unreadCount > 0 && (
+                                <span className="absolute top-0 right-0 inline-flex items-center justify-center px-2 py-1 text-xs font-bold leading-none text-white transform translate-x-1/2 -translate-y-1/2 bg-red-600 rounded-full animate-bounce">
+                                    {unreadCount}
+                                </span>
+                            )}
+                        </button>
+                        {showNotifications && (
+                            <div className="absolute right-0 mt-3 w-80 max-h-96 overflow-y-auto rounded-xl shadow-lg z-50 border"
+                                 style={{ backgroundColor: currentPalette['bg-secondary'], color: currentPalette['text-dark'], borderColor: currentPalette['border-soft'] }}>
+                                <div className="p-4 border-b flex justify-between items-center" style={{ borderColor: currentPalette['border-soft'] }}>
+                                    <h3 className="font-bold text-lg">Notifications</h3>
+                                    <button onClick={() => setShowNotifications(false)} className="text-gray-500 hover:text-gray-700">✕</button>
+                                </div>
+                                <div className="p-2">
+                                    {notifications.length === 0 ? (
+                                        <p className="text-center text-sm py-4 italic" style={{ color: currentPalette['text-muted'] }}>No notifications</p>
+                                    ) : (
+                                        notifications.map((n: any) => (
+                                            <div key={n._id} onClick={() => !n.read && markAsRead(n._id)}
+                                                 className={`p-3 border-b cursor-pointer transition-colors ${n.read ? 'opacity-60' : 'bg-red-50 hover:bg-red-100'}`}
+                                                 style={{ borderColor: currentPalette['border-soft'] }}>
+                                                <p className="text-sm font-medium" style={{ color: n.read ? currentPalette['text-dark'] : '#b91c1c' }}>{n.message}</p>
+                                                <p className="text-xs pt-1" style={{ color: currentPalette['text-muted'] }}>
+                                                    {new Date(n.createdAt).toLocaleString()}
+                                                </p>
+                                            </div>
+                                        ))
+                                    )}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+
                     {/* Profile Icon */}
                     <div className="relative">
                         <button
-                            onClick={() => setShowProfilePopup((p) => !p)}
+                            onClick={() => { setShowProfilePopup(!showProfilePopup); setShowNotifications(false); }}
                             className="h-12 w-12 rounded-full flex items-center justify-center shadow-md border-2"
                             style={{ backgroundColor: currentPalette['accent-lilac'], color: currentPalette.white, borderColor: currentPalette['accent-purple'] }}
                             title="Profile"

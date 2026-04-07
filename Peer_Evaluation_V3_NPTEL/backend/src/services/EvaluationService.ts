@@ -1,5 +1,6 @@
 import { Evaluation } from '../models/Evaluation.ts';
 import { User } from '../models/User.ts';
+import { Notification } from '../models/Notification.ts';
 import { Types } from 'mongoose';
 
 export class EvaluationService {
@@ -60,7 +61,8 @@ export class EvaluationService {
     // Prevent infinite reassignment loops
     if (evaluation.reassignmentCount >= 3) {
       console.log(`[Escalation] Task ${evaluation._id} has been reassigned 3 times. Escalating to TA/Teacher.`);
-      // (Optional) create a Ticket or Flag for the teacher here
+      evaluation.status = 'escalated';
+      await evaluation.save();
       return null;
     }
 
@@ -92,6 +94,15 @@ export class EvaluationService {
     // Increment new student's load
     newStudent.assignedEvaluationsCount += 1;
     await newStudent.save();
+
+    await Notification.create({
+      recipient: newStudent._id,
+      message: `Urgent: An evaluation task has been reassigned to you. You have 24 hours to complete it.`,
+      relatedResource: {
+        type: 'evaluation',
+        id: evaluation._id
+      }
+    });
 
     console.log(`[Reassignment] Success: Task ${evaluationId} reassigned from ${previousEvaluatorId} to ${newStudent._id}`);
     return evaluation;

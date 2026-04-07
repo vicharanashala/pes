@@ -1,6 +1,7 @@
 import { Types } from "mongoose";
 import { User, Role } from "../models/User.ts";
 import { Evaluation } from "../models/Evaluation.ts";
+import bcrypt from "bcryptjs";
 
 /**
  * Seeds the database with dummy students and evaluation tasks to test 
@@ -19,12 +20,14 @@ export const seedDatabase = async () => {
     if (studentCount === 0) {
       console.log("🌱 Database is empty. Seeding dummy initial data...");
 
+      const hashedPassword = await bcrypt.hash("password123", 10);
+
       // 1. Insert Sample Students
       const students = [
         {
           name: "Alice Johnson",
           email: "alice@example.com",
-          password: "password123", // Dummy password
+          password: hashedPassword,
           role: "student" as Role,
           enrolledCourses: [],
           reputationScore: 100,
@@ -36,7 +39,7 @@ export const seedDatabase = async () => {
         {
           name: "Bob Smith",
           email: "bob@example.com",
-          password: "password123",
+          password: hashedPassword,
           role: "student" as Role,
           enrolledCourses: [],
           reputationScore: 100,
@@ -48,7 +51,7 @@ export const seedDatabase = async () => {
         {
           name: "Charlie Brown",
           email: "charlie@example.com",
-          password: "password123",
+          password: hashedPassword,
           role: "student" as Role,
           enrolledCourses: [],
           reputationScore: 100,
