@@ -2,89 +2,248 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Peer Evaluation Reassignment Test Dashboard</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Peer Evaluation Reassignment Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
     <style>
-        body { font-family: 'Inter', sans-serif; background-color: #121212; color: #ffffff; padding: 20px; }
-        .container { max-width: 1000px; margin: auto; }
-        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-        .card { background-color: #1e1e1e; padding: 20px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
-        h1, h2 { color: #bb86fc; }
-        button { background-color: #bb86fc; color: #000; padding: 10px 15px; border: none; border-radius: 4px; cursor: pointer; margin-right: 10px; margin-bottom: 10px;}
-        button:hover { background-color: #9965f4; }
-        pre { background: #000; padding: 10px; border-radius: 5px; overflow-x: auto; font-size: 14px; }
-        .log { margin-top: 20px; color: #03dac6; background: #222; padding: 10px; border-radius: 5px; height: 150px; overflow-y: scroll;}
+        :root {
+            --bg-color: #0d1117;
+            --panel-bg: #161b22;
+            --border-color: #30363d;
+            --text-main: #c9d1d9;
+            --text-muted: #8b949e;
+            --accent-blue: #58a6ff;
+            --accent-green: #238636;
+            --accent-red: #f85149;
+            --accent-purple: #ba68c8;
+        }
+
+        * { font-family: 'Outfit', sans-serif; box-sizing: border-box; }
+        body { background-color: var(--bg-color); color: var(--text-main); margin: 0; padding: 20px; line-height: 1.5; }
+        
+        .container { max-width: 1200px; margin: 0 auto; }
+        
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; border-bottom: 1px solid var(--border-color); padding-bottom: 15px; }
+        .header h1 { margin: 0; color: #fff; font-size: 24px; display: flex; align-items: center; gap: 10px; }
+        
+        .actions { display: flex; gap: 12px; }
+        button { 
+            background-color: var(--panel-bg); color: var(--text-main); 
+            border: 1px solid var(--border-color); padding: 8px 16px; 
+            border-radius: 6px; cursor: pointer; font-weight: 600; 
+            transition: all 0.2s ease;
+        }
+        button:hover { background-color: #1f242c; border-color: #8b949e; }
+        button.primary { background-color: var(--accent-green); color: #fff; border: none; }
+        button.primary:hover { background-color: #2ea043; }
+        button.danger { background-color: transparent; color: var(--accent-red); border-color: var(--border-color); }
+        button.danger:hover { background-color: #f85149; color: #fff; }
+
+        .dashboard-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+        
+        .panel { 
+            background-color: var(--panel-bg); border: 1px solid var(--border-color); 
+            border-radius: 12px; padding: 20px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); 
+            max-height: 500px; overflow-y: auto;
+        }
+        .panel h2 { margin-top: 0; font-size: 18px; color: #fff; border-bottom: 1px solid var(--border-color); padding-bottom: 10px; margin-bottom: 15px;}
+        
+        /* Table Styles */
+        table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        th, td { padding: 12px 8px; text-align: left; border-bottom: 1px solid var(--border-color); }
+        th { color: var(--text-muted); font-weight: 600; text-transform: uppercase; font-size: 12px; }
+        
+        /* Badges */
+        .badge { padding: 4px 8px; border-radius: 12px; font-size: 12px; font-weight: 600; }
+        .badge.pending { background-color: rgba(186, 104, 200, 0.15); color: var(--accent-purple); }
+        .badge.completed { background-color: rgba(35, 134, 54, 0.15); color: var(--accent-green); }
+        .badge.warning { background-color: rgba(248, 81, 73, 0.15); color: var(--accent-red); }
+        .badge.info { background-color: rgba(88, 166, 255, 0.15); color: var(--accent-blue); }
+        
+        /* Notifications List */
+        .notification-item { 
+            padding: 12px; border-radius: 8px; margin-bottom: 8px; 
+            background: rgba(255,255,255,0.02); border: 1px solid var(--border-color);
+            display: flex; gap: 10px; align-items: flex-start;
+        }
+        .notification-item.warning { border-left: 4px solid var(--accent-red); }
+        .notification-item.info { border-left: 4px solid var(--accent-blue); }
+        .notification-time { font-size: 12px; color: var(--text-muted); margin-bottom: 4px; }
+        
+        /* Logs Panel */
+        .logs-panel { margin-top: 24px; }
+        .log-line { font-family: monospace; font-size: 13px; color: #a5d6ff; margin: 4px 0; }
+        
+        /* Scrollbars */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: var(--bg-color); }
+        ::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
     </style>
 </head>
 <body>
     <div class="container">
-        <h1>Peer Evaluation System</h1>
-        <div>
-            <button onclick="seedDB()">1. Seed Database</button>
-            <button onclick="assignOverdueTask()">2. Assign Overdue Task to Alice</button>
-            <button onclick="testCron()">3. Trigger Cron Reassignment</button>
-            <button onclick="fetchState()">Refresh State</button>
+        <div class="header">
+            <h1>📋 Peer Evaluation Admin Dashboard</h1>
+            <div class="actions">
+                <button onclick="seedDB()"><i class="icon">🔄</i> Seed Data</button>
+                <button onclick="assignOverdueTask()" class="danger">⚠️ Create Overdue Task (Alice)</button>
+                <button onclick="testCron()" class="primary">⚙️ Run Scheduler (Auto-Reassign)</button>
+            </div>
         </div>
         
-        <div class="log" id="logPanel">System Logs...</div>
+        <div class="dashboard-grid">
+            <!-- Students Panel -->
+            <div class="panel">
+                <h2>Students & Workload</h2>
+                <table id="studentsTable">
+                    <thead>
+                        <tr>
+                            <th>Student</th>
+                            <th>Active Load</th>
+                            <th>Missed</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- Populated by JS -->
+                    </tbody>
+                </table>
+            </div>
 
-        <div class="grid" style="margin-top: 20px;">
-            <div class="card">
-                <h2>Students</h2>
-                <pre id="studentsOutput">Loading...</pre>
+            <!-- Tasks Panel -->
+            <div class="panel">
+                <h2>Evaluation Tasks</h2>
+                <table id="tasksTable">
+                    <thead>
+                        <tr>
+                            <th>Submission ID</th>
+                            <th>Assigned To</th>
+                            <th>Reassigned</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- Populated by JS -->
+                    </tbody>
+                </table>
             </div>
-            <div class="card">
-                <h2>Tasks</h2>
-                <pre id="tasksOutput">Loading...</pre>
+
+            <!-- Notifications Panel -->
+            <div class="panel logs-panel" style="grid-column: span 2;">
+                <h2>System Notifications & Alerts</h2>
+                <div id="notificationsList">
+                    <!-- Populated by JS -->
+                </div>
             </div>
-            <div class="card" style="grid-column: span 2;">
-                <h2>Notifications</h2>
-                <pre id="notificationsOutput">Loading...</pre>
+            
+            <div class="panel logs-panel" style="grid-column: span 2;">
+                <h2>Action Logs</h2>
+                <div id="actionLogs"></div>
             </div>
         </div>
     </div>
 
     <script>
         function log(msg) {
-            const p = document.getElementById('logPanel');
-            p.innerHTML += `<div>[${new Date().toLocaleTimeString()}] ${msg}</div>`;
+            const p = document.getElementById('actionLogs');
+            const time = new Date().toLocaleTimeString();
+            p.innerHTML += `<div class="log-line">[${time}] ${msg}</div>`;
             p.scrollTop = p.scrollHeight;
         }
 
+        async function safeFetch(url, options = {}) {
+            try {
+                const res = await fetch(url, options);
+                const data = await res.json();
+                return data;
+            } catch (err) {
+                log(`Error: ${err.message}`);
+            }
+        }
+
         async function seedDB() {
-            log('Seeding Database...');
-            const res = await fetch('/api/seed', { method: 'POST' });
-            log(JSON.stringify(await res.json()));
+            log('Initialize: Seeding dummy students into database...');
+            const data = await safeFetch('/api/seed', { method: 'POST' });
+            if(data) log(`Success: ${data.message}`);
             fetchState();
         }
 
         async function assignOverdueTask() {
-            log('Assigning Overdue task to S001...');
-            const deadline = new Date(Date.now() - 10000000); // Past deadline
-            const res = await fetch('/api/tasks', {
+            log('Action: Assigning an overdue task to Student S001 (Alice)...');
+            const deadline = new Date(Date.now() - 100000); // Past deadline
+            const data = await safeFetch('/api/tasks', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ submissionId: '60d5ec49f1b2c8b1f8e4e1a1', studentId: 'S001', deadline })
             });
-            log(JSON.stringify(await res.json()));
+            if(data) log(`Result: Task created for Alice.`);
             fetchState();
         }
 
         async function testCron() {
-            log('Triggering Scheduler (Manually bypassing clock)...');
-            const res = await fetch('/api/test-cron', { method: 'POST' });
-            log(JSON.stringify(await res.json()));
+            log('System: Triggering the Auto-Reassignment Cron Job...');
+            const data = await safeFetch('/api/test-cron', { method: 'POST' });
+            if(data) log(`Cron Report: ${data.message}`);
             fetchState();
         }
 
         async function fetchState() {
-            const res = await fetch('/api/state');
-            const data = await res.json();
-            document.getElementById('studentsOutput').innerText = JSON.stringify(data.students, null, 2);
-            document.getElementById('tasksOutput').innerText = JSON.stringify(data.tasks, null, 2);
-            document.getElementById('notificationsOutput').innerText = JSON.stringify(data.notifications, null, 2);
+            const data = await safeFetch('/api/state');
+            if(!data) return;
+            
+            renderStudents(data.students);
+            renderTasks(data.tasks);
+            renderNotifications(data.notifications);
         }
 
-        // Init
+        function renderStudents(students) {
+            const tbody = document.querySelector('#studentsTable tbody');
+            tbody.innerHTML = students.map(s => `
+                <tr>
+                    <td><strong>${s.name}</strong> <span style="color:#8b949e; font-size:12px;">(${s.studentId})</span></td>
+                    <td style="text-align: center;">${s.assignedEvaluationsCount > 0 ? `<span class="badge info">${s.assignedEvaluationsCount} Task(s)</span>` : '-'}</td>
+                    <td style="text-align: center; color: ${s.missedDeadlines > 0 ? '#f85149' : 'inherit'}">${s.missedDeadlines}</td>
+                    <td>
+                        ${s.isRestricted ? '<span class="badge warning">Restricted</span>' : '<span class="badge completed">Active</span>'}
+                    </td>
+                </tr>
+            `).join('') || `<tr><td colspan="4" style="text-align:center; color:#8b949e">No students found. Seed the DB first.</td></tr>`;
+        }
+
+        function renderTasks(tasks) {
+            const tbody = document.querySelector('#tasksTable tbody');
+            tbody.innerHTML = tasks.map(t => {
+                const badgeClass = t.status === 'pending' ? 'pending' : (t.status === 'completed' ? 'completed' : 'warning');
+                const assigneeName = t.assignedTo ? t.assignedTo.name : 'Unassigned';
+                return `
+                <tr>
+                    <td style="font-family:monospace; font-size:12px;">...${t.submissionId.slice(-6)}</td>
+                    <td><strong>${assigneeName}</strong></td>
+                    <td style="text-align:center">${t.reassignmentCount}</td>
+                    <td><span class="badge ${badgeClass}">${t.status}</span></td>
+                </tr>
+            `}).join('') || `<tr><td colspan="4" style="text-align:center; color:#8b949e">No active tasks. Create one above.</td></tr>`;
+        }
+
+        function renderNotifications(notifications) {
+            const list = document.getElementById('notificationsList');
+            list.innerHTML = notifications.map(n => {
+                const timeStr = new Date(n.createdAt).toLocaleTimeString();
+                const userName = n.userId ? n.userId.name : 'Unknown';
+                const typeClass = (n.type === 'warning' || n.type === 'escalation') ? 'warning' : 'info';
+                
+                return `
+                <div class="notification-item ${typeClass}">
+                    <div style="flex: 1;">
+                        <div class="notification-time">${timeStr} &mdash; To: <strong>${userName}</strong></div>
+                        <div style="font-size: 14px;">${n.message}</div>
+                    </div>
+                </div>
+            `}).join('') || `<div style="text-align:center; padding: 20px; color:#8b949e">No notifications yet.</div>`;
+        }
+
+        // Initial Load
         fetchState();
     </script>
 </body>
