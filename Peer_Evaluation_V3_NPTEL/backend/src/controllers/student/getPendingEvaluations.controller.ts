@@ -35,18 +35,16 @@ export const getPendingEvaluations = async (
           answerKeyMimeType?: string;
         };
 
-        if (
-          !exam ||
-          !ev.evaluatee ||
-          typeof ev.evaluatee !== "object" ||
-          !("_id" in ev.evaluatee)
-        ) {
+        if (!exam || !ev.evaluatee) {
           return null;
         }
 
+        // Get submission for the target evaluatee
+        const evaluateeId = ev.evaluatee._id || ev.evaluatee;
+
         const submission = await Submission.findOne({
           exam: exam._id,
-          student: ev.evaluatee._id,
+          student: evaluateeId,
         });
 
         return {

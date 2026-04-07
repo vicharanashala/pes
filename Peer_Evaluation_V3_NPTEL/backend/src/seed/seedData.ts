@@ -1,6 +1,10 @@
 import { Types } from "mongoose";
 import { User, Role } from "../models/User.ts";
 import { Evaluation } from "../models/Evaluation.ts";
+import { Course } from "../models/Course.ts";
+import { Batch } from "../models/Batch.ts";
+import { Exam } from "../models/Exam.ts";
+import { Submission } from "../models/Submission.ts";
 import bcrypt from "bcryptjs";
 
 /**
@@ -65,23 +69,82 @@ export const seedDatabase = async () => {
       const createdUsers = await User.insertMany(students);
       console.log(`✅ Seeded ${createdUsers.length} dummy students.`);
 
-      const dummyExamId = new Types.ObjectId(); // Create a mock exam reference
+      // Create dummy course and batch to satisfy backend logic requirement
+      const admin = await User.create({
+        name: "Admin",
+        email: "admin@example.com",
+        password: hashedPassword,
+        role: "admin" as Role,
+      });
+
+      const course = await Course.create({
+        courseCode: "CS101",
+        courseName: "Intro to Computer Science",
+        description: "A test course",
+        startDate: new Date(),
+        endDate: new Date(Date.now() + 8640000000),
+        status: "active",
+        createdBy: admin._id,
+      });
+
+      const batch = await Batch.create({
+        course: course._id,
+        batchName: "Batch A",
+        startDate: new Date(),
+        endDate: new Date(Date.now() + 8640000000),
+        status: "active",
+        createdBy: admin._id,
+      });
+
+      const exam = await Exam.create({
+        title: "Midterm Evaluation",
+        course: course._id,
+        batch: batch._id,
+        startTime: new Date(Date.now() - 8640000000),
+        endTime: new Date(Date.now() + 8640000000),
+        numQuestions: 2,
+        maxMarks: [10, 10],
+        createdBy: admin._id,
+        k: 1
+      });
+
+      // Dummy submissions so the dashboard can generate paths
+      const submission1 = await Submission.create({
+        exam: exam._id,
+        student: createdUsers[2]._id, // Charlie's paper
+        answers: [{ questionIndex: 0, textAnswer: "A" }],
+        marksObtained: [0],
+        totalMarks: 0,
+        pdfBuffer: Buffer.from("test"),
+        mimeType: "application/pdf",
+        evaluations: []
+      });
+
+      const submission2 = await Submission.create({
+        exam: exam._id,
+        student: createdUsers[0]._id, // Alice's paper
+        answers: [{ questionIndex: 0, textAnswer: "B" }],
+        marksObtained: [0],
+        totalMarks: 0,
+        pdfBuffer: Buffer.from("test"),
+        mimeType: "application/pdf",
+        evaluations: []
+      });
 
       // 2. Insert Sample Evaluation Tasks
       const tasks = [
         {
-          exam: dummyExamId,
+          exam: exam._id,
           evaluatee: createdUsers[2]._id, // Charlie is being reviewed
           evaluator: createdUsers[0]._id, // Alice is assigned to review
           marks: [],
           status: "pending",
-          // Set deadline to 2 days AGO to immediately trigger the Auto-reassignment scheduler:
           deadline: new Date(Date.now() - 48 * 60 * 60 * 1000), 
           evaluatorsHistory: [],
           reassignmentCount: 0,
         },
         {
-          exam: dummyExamId,
+          exam: exam._id,
           evaluatee: createdUsers[0]._id, // Alice is being reviewed
           evaluator: createdUsers[1]._id, // Bob is assigned to review
           marks: [],
