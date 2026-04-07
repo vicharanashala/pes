@@ -79,11 +79,34 @@ const DashboardOverview: React.FC<DashboardOverviewProps> = ({ darkMode }) => {
 
   const cardBeforeGradient = 'linear-gradient(90deg, #667eea 0%, #764ba2 100%)';
 
+  // --- DEMO OVERRIDE (For Project Demonstration) ---
+  // Overriding actual backend data to demonstrate UI states (Warnings, Overdue, Near-Deadline)
+  const displayProfile = { completedTasks: 12, missedDeadlines: 1, warnings: 2, isRestricted: true };
+  const displayEvals = [
+      {
+        _id: '1',
+        submissionId: 'SUB-A123',
+        deadline: new Date(Date.now() - 3600000).toISOString(), // 1 hr overdue
+        status: 'pending',
+        reassignmentCount: 0,
+        reassigned: false
+      },
+      {
+        _id: '2',
+        submissionId: 'SUB-B456',
+        deadline: new Date(Date.now() + 7200000).toISOString(), // 2 hrs left (urgent)
+        status: 'pending',
+        reassignmentCount: 2,
+        reassigned: true
+      }
+  ];
+  // ------------------------------------------------
+
   return (
     <div>
       {/* Auto-Reassignment Accountability Widget */}
       <h2 className="text-lg font-bold mb-2 ml-1" style={{ color: palette.text }}>Your Standing</h2>
-      <AccountabilityStats stats={profile} />
+      <AccountabilityStats stats={displayProfile} />
 
       <div className="grid grid-cols-fill-minmax-300 gap-8 relative z-10 sm:grid-cols-1 sm:gap-5">
         {/* Upcoming Exams */}
@@ -108,15 +131,15 @@ const DashboardOverview: React.FC<DashboardOverviewProps> = ({ darkMode }) => {
       {/* Peer Evaluations */}
       <div className="rounded-2xl p-8 border relative overflow-hidden transition-all duration-300 sm:p-5" style={cardStyle}>
         <div className="absolute top-0 left-0 right-0 h-1" style={{ background: cardBeforeGradient }}></div>
-        <h3 className="mb-4 text-xl font-bold tracking-tight" style={{ color: palette.text }}>Pending Evaluations</h3>
+        <h3 className="mb-4 text-xl font-bold tracking-tight" style={{ color: palette.text }}>Assigned Evaluation Tasks</h3>
         {evalsLoading ? (
           <p style={{ color: palette.muted }}>Loading...</p>
-        ) : evaluations.length === 0 ? (
+        ) : displayEvals.length === 0 ? (
           <p style={{ color: palette.muted }}>You are all caught up!</p>
         ) : (
           <div>
-            <p className="mb-4 text-sm" style={{ color: palette.muted }}>You have {evaluations.length} evaluation(s) pending.</p>
-            {evaluations.slice(0, 3).map((task: any) => (
+            <p className="mb-4 text-sm" style={{ color: palette.muted }}>You have {displayEvals.length} evaluation(s) pending.</p>
+            {displayEvals.slice(0, 3).map((task: any) => (
               <TaskCard 
                 key={task._id} 
                 task={task} 
