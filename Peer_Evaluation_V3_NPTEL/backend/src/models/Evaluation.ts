@@ -8,6 +8,9 @@ export interface IEvaluation extends Document {
   feedback: string;
   status: 'pending' | 'completed';
   flagged: boolean;
+  deadline: Date;
+  evaluatorsHistory: Types.ObjectId[];
+  reassignmentCount: number;
 }
 
 const evaluationSchema = new Schema<IEvaluation>({
@@ -18,6 +21,9 @@ const evaluationSchema = new Schema<IEvaluation>({
   feedback: { type: String },
   status: { type: String, enum: ['pending', 'completed'], default: 'pending' },
   flagged: { type: Boolean, default: false },
+  deadline: { type: Date, required: true },
+  evaluatorsHistory: [{ type: Schema.Types.ObjectId, ref: 'User' }],
+  reassignmentCount: { type: Number, default: 0 },
 });
 
 export const Evaluation = model<IEvaluation>('Evaluation', evaluationSchema);

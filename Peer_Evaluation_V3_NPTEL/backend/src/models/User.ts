@@ -9,6 +9,10 @@ export interface IUser extends Document {
   role: Role;
   enrolledCourses: Types.ObjectId[];
   reputationScore: number;
+  assignedEvaluationsCount: number;
+  missedDeadlines: number;
+  warnings: number;
+  isRestricted: boolean;
 }
 
 const userSchema = new Schema<IUser>({
@@ -18,6 +22,10 @@ const userSchema = new Schema<IUser>({
   role: { type: String, enum: ['admin', 'teacher', 'ta', 'student'], required: true },
   enrolledCourses: [{ type: Schema.Types.ObjectId, ref: 'Course' }],
   reputationScore: { type: Number, default: 0 },
+  assignedEvaluationsCount: { type: Number, default: 0 },
+  missedDeadlines: { type: Number, default: 0 },
+  warnings: { type: Number, default: 0 },
+  isRestricted: { type: Boolean, default: false },
 });
 
 export const User = model<IUser>('User', userSchema);

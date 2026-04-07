@@ -1,5 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import axios from 'axios';
+import AccountabilityStats from './AccountabilityStats';
+import TaskCard from './TaskCard';
+import { useNavigate } from 'react-router-dom';
 
 interface DashboardOverviewProps {
   darkMode: boolean;
@@ -9,6 +12,17 @@ const PORT = import.meta.env.VITE_BACKEND_PORT || 5000;
 
 const DashboardOverview: React.FC<DashboardOverviewProps> = ({ darkMode }) => {
   const token = localStorage.getItem('token');
+  const navigate = useNavigate();
+
+  const { data: profile } = useQuery({
+    queryKey: ['studentProfile'],
+    queryFn: async () => {
+      const { data } = await axios.get(`http://localhost:${PORT}/api/student/profile`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      return data;
+    },
+  });
 
   const { data: exams = [], isLoading: examsLoading } = useQuery({
     queryKey: ['upcomingExams'],
@@ -66,11 +80,16 @@ const DashboardOverview: React.FC<DashboardOverviewProps> = ({ darkMode }) => {
   const cardBeforeGradient = 'linear-gradient(90deg, #667eea 0%, #764ba2 100%)';
 
   return (
-    <div className="grid grid-cols-fill-minmax-300 gap-8 relative z-10 sm:grid-cols-1 sm:gap-5">
-      {/* Upcoming Exams */}
-      <div className="rounded-2xl p-8 border relative overflow-hidden transition-all duration-300 sm:p-5" style={cardStyle}>
-        <div className="absolute top-0 left-0 right-0 h-1" style={{ background: cardBeforeGradient }}></div>
-        <h3 className="mb-4 text-xl font-bold tracking-tight" style={{ color: palette.text }}>Upcoming Exams</h3>
+    <div>
+      {/* Auto-Reassignment Accountability Widget */}
+      <h2 className="text-lg font-bold mb-2 ml-1" style={{ color: palette.text }}>Your Standing</h2>
+      <AccountabilityStats stats={profile} />
+
+      <div className="grid grid-cols-fill-minmax-300 gap-8 relative z-10 sm:grid-cols-1 sm:gap-5">
+        {/* Upcoming Exams */}
+        <div className="rounded-2xl p-8 border relative overflow-hidden transition-all duration-300 sm:p-5" style={cardStyle}>
+          <div className="absolute top-0 left-0 right-0 h-1" style={{ background: cardBeforeGradient }}></div>
+          <h3 className="mb-4 text-xl font-bold tracking-tight" style={{ color: palette.text }}>Upcoming Exams</h3>
         {examsLoading ? (
           <p style={{ color: palette.muted }}>Loading...</p>
         ) : exams.length === 0 ? (
@@ -89,11 +108,22 @@ const DashboardOverview: React.FC<DashboardOverviewProps> = ({ darkMode }) => {
       {/* Peer Evaluations */}
       <div className="rounded-2xl p-8 border relative overflow-hidden transition-all duration-300 sm:p-5" style={cardStyle}>
         <div className="absolute top-0 left-0 right-0 h-1" style={{ background: cardBeforeGradient }}></div>
-        <h3 className="mb-4 text-xl font-bold tracking-tight" style={{ color: palette.text }}>Peer Evaluations</h3>
+        <h3 className="mb-4 text-xl font-bold tracking-tight" style={{ color: palette.text }}>Pending Evaluations</h3>
         {evalsLoading ? (
           <p style={{ color: palette.muted }}>Loading...</p>
+        ) : evaluations.length === 0 ? (
+          <p style={{ color: palette.muted }}>You are all caught up!</p>
         ) : (
-          <p style={{ color: palette.muted }}>You have {evaluations.length} peer reviews pending.</p>
+          <div>
+            <p className="mb-4 text-sm" style={{ color: palette.muted }}>You have {evaluations.length} evaluation(s) pending.</p>
+            {evaluations.slice(0, 3).map((task: any) => (
+              <TaskCard 
+                key={task._id} 
+                task={task} 
+                onStart={() => navigate('/dashboard')} 
+              />
+            ))}
+          </div>
         )}
       </div>
 
@@ -115,6 +145,7 @@ const DashboardOverview: React.FC<DashboardOverviewProps> = ({ darkMode }) => {
           </ul>
         )}
       </div>
+     </div>
     </div>
   );
 };

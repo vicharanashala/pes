@@ -23,6 +23,10 @@ export const getStudentProfile = async (req: AuthRequest, res: Response): Promis
       email: student.email,
       role: "student",
       isTA: !!isTA, // Ensures it's a boolean
+      assignedEvaluationsCount: student.assignedEvaluationsCount || 0,
+      missedDeadlines: student.missedDeadlines || 0,
+      warnings: student.warnings || 0,
+      isRestricted: student.isRestricted || false,
     });
   } catch (err) {
     console.error(err);

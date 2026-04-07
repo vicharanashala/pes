@@ -5,6 +5,7 @@ import connectDB from "./config/db.ts";
 import studentRoutes from "./routes/student/student.routes.ts";
 import taRoutes from "./routes/ta/ta.routes.ts"; 
 import teacherRoutes from "./routes/teacher/teacher.routes.ts";
+import { initScheduler } from "./jobs/scheduler.ts";
 import authRoutes from './routes/authorization/auth.routes.ts';
 import adminroutes from './routes/admin/admin.routes.ts';
 // import adminstudentroutes from './routes/admin/student_admin.routes.ts';
@@ -49,6 +50,7 @@ app.use(express.json());
 
 // Connect DB
 connectDB();
+initScheduler();
 
 // Routes
 app.use("/api/admin",adminroutes);
