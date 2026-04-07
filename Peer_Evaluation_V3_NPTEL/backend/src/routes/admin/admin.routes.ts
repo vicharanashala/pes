@@ -19,6 +19,7 @@ import {
 import { authMiddleware } from "../../middlewares/authMiddleware.ts";      
 import { authorizeRoles } from "../../middlewares/authorizeRoles.ts";   
 import { User } from '../../models/User.ts'; 
+import { getEvaluationsOverview, manualReassign, escalateTask } from "../../controllers/admin/evaluations.controller.ts";
 
 const router = Router();
 
@@ -53,6 +54,12 @@ router.get('/batches/',authMiddleware,authorizeRoles("admin"), getAllBatches);
 //router.get('/batches/:id',authMiddleware,authorizeRoles("admin"), getBatchById);
 router.post("/update-role", updateStudentTaRole);
 router.post('/create-batch-with-names', createBatchWithNames);
+
+// Evaluation operations
+router.get('/evaluations/overview', authMiddleware, authorizeRoles("admin"), getEvaluationsOverview);
+router.post('/evaluations/reassign/:id', authMiddleware, authorizeRoles("admin"), manualReassign);
+router.post('/evaluations/escalate/:id', authMiddleware, authorizeRoles("admin"), escalateTask);
+
 router.delete("/:courseId", deleteCourseAndBatches);
 export default router;
 
