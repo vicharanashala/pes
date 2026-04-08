@@ -3,6 +3,7 @@ import { Exam } from "../../models/Exam.ts";
 import { Batch } from "../../models/Batch.ts";
 import { Submission } from "../../models/Submission.ts";
 import { Evaluation } from "../../models/Evaluation.ts";
+import { LeaveRequest } from "../../models/LeaveRequest.ts";
 import { sendBatchReminderEmails } from "../../utils/sendEmailReminder.ts";
 import AuthenticatedRequest from "../../middlewares/authMiddleware.ts";
 import { assignEvaluationsFlow } from "../../utils/assignEvaluationsFlow.ts";
@@ -40,26 +41,37 @@ export const initiatePeerEvaluation = async (
     const submissions = await Submission.find({ exam: examId });
     const submittedStudents = submissions.map((sub) => sub.student.toString());
     const k = exam.k;
-    const n = submittedStudents.length;
 
-    if (typeof k !== "number" || k < 1 || k >= n) {
+    // Get students on approved leave
+    const leaves = await LeaveRequest.find({ exam: examId, status: 'approved' });
+    const leaveStudentIds = new Set(leaves.map(l => l.student.toString()));
+
+    const activeStudents = submittedStudents.filter(id => !leaveStudentIds.has(id));
+    const nActive = activeStudents.length;
+
+    if (typeof k !== "number" || k < 1 || (nActive > 0 && k >= nActive)) {
       res.status(400).json({
-        message: "k must be a positive integer less than number of submitted students.",
+        message: "k must be a positive integer less than number of active submitted students (who are not on leave).",
       });
       return;
     }
 
-    const [success, pairs] = assignEvaluationsFlow(submittedStudents, k);
-    if (!success) {
-      res.status(400).json({
-        message: `Unable to assign ${k} evaluations per student. Possibly due to too few submissions.`,
-      });
-      return;
+    let pairs: [string, string][] = [];
+    if (nActive > k) {
+      const [success, assignedPairs] = assignEvaluationsFlow(activeStudents, k);
+      if (!success) {
+        res.status(400).json({
+          message: `Unable to assign ${k} evaluations per active student. Possibly due to too few submissions.`,
+        });
+        return;
+      }
+      pairs = assignedPairs;
     }
 
     await Evaluation.deleteMany({ exam: examId });
 
-    const evalsToInsert = pairs.map(([evaluator, evaluatee]) => ({
+    // Insert active evaluations
+    const evalsToInsert: any[] = pairs.map(([evaluator, evaluatee]) => ({
       exam: examId,
       evaluator,
       evaluatee,
@@ -67,7 +79,25 @@ export const initiatePeerEvaluation = async (
       feedback: '',
       status: 'pending',
       flagged: false,
+      isExtra: false,
     }));
+
+    // Create extra pool evaluations for students on leave
+    // Each student on leave needs 'k' evaluations
+    for (const leaveStudent of leaveStudentIds) {
+      for (let i = 0; i < k; i++) {
+        evalsToInsert.push({
+          exam: examId,
+          evaluatee: leaveStudent,
+          // evaluator left undefined/null to indicate it's in the extra pool
+          marks: [],
+          feedback: '',
+          status: 'pending',
+          flagged: false,
+          isExtra: true,
+        });
+      }
+    }
 
     await Evaluation.insertMany(evalsToInsert);
 

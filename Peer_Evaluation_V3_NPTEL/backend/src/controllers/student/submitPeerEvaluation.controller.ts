@@ -2,6 +2,7 @@ import { Response, NextFunction } from "express";
 import AuthenticatedRequest from "../../middlewares/authMiddleware.ts";
 import { Evaluation } from "../../models/Evaluation.ts";
 import { Exam } from "../../models/Exam.ts";
+import { Incentivization } from "../../models/Incentivization.ts";
 
 export const submitPeerEvaluation = async (
   req: AuthenticatedRequest,
@@ -46,6 +47,14 @@ export const submitPeerEvaluation = async (
     evaluation.feedback = feedback;
     evaluation.status = "completed";
     await evaluation.save();
+
+    if (evaluation.isExtra) {
+      await Incentivization.findOneAndUpdate(
+        { batch: exam.batch, student: studentId },
+        { $inc: { incentivePoints: 1, extraEvalsCompleted: 1 } },
+        { upsert: true, new: true }
+      );
+    }
 
     res.json({ message: "Evaluation submitted" });
   } catch (err) {

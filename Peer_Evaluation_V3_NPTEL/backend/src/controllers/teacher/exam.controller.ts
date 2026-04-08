@@ -9,7 +9,7 @@ import AuthenticatedRequest from "../../middlewares/authMiddleware.ts";
 export const createExam = async (
   req: AuthenticatedRequest,
   res: Response,
-  next: NextFunction
+  next: NextFunction,
 ): Promise<void> => {
   try {
     const {
@@ -50,12 +50,11 @@ export const createExam = async (
   }
 };
 
-
 // Get a single exam
 export const getSingleExam = async (
   req: Request,
   res: Response,
-  next: NextFunction
+  next: NextFunction,
 ): Promise<void> => {
   try {
     const { examId } = req.params;
@@ -78,7 +77,7 @@ export const getSingleExam = async (
 export const updateExam = async (
   req: Request,
   res: Response,
-  next: NextFunction
+  next: NextFunction,
 ): Promise<void> => {
   try {
     const { examId } = req.params;
@@ -100,7 +99,7 @@ export const updateExam = async (
 export const deleteExam = async (
   req: Request,
   res: Response,
-  next: NextFunction
+  next: NextFunction,
 ): Promise<void> => {
   try {
     const { examId } = req.params;
@@ -121,7 +120,7 @@ export const deleteExam = async (
 export const getExamSubmissions = async (
   req: Request,
   res: Response,
-  next: NextFunction
+  next: NextFunction,
 ): Promise<void> => {
   try {
     const { examId } = req.params;
@@ -138,7 +137,7 @@ export const getExamSubmissions = async (
 // Add answer key to an exam
 export const uploadAnswerKey = async (
   req: AuthenticatedRequest,
-  res: Response
+  res: Response,
 ) => {
   try {
     const examId = req.params.examId;
@@ -171,7 +170,7 @@ export const uploadAnswerKey = async (
 export const getAllExamsForTeacher = async (
   req: AuthenticatedRequest,
   res: Response,
-  next: NextFunction
+  next: NextFunction,
 ): Promise<void> => {
   try {
     const teacherId = req.user?._id;
@@ -192,6 +191,7 @@ export const getAllExamsForTeacher = async (
       batch: { $in: batchIds },
     })
       .populate("batch", "name")
+      .populate("course", "name code")
       .sort({ startTime: -1 });
     res.json({ exams });
   } catch (err) {
@@ -203,7 +203,7 @@ export const getAllExamsForTeacher = async (
 //upload question paper
 export const uploadQuestionPaper = async (
   req: AuthenticatedRequest,
-  res: Response
+  res: Response,
 ): Promise<void> => {
   try {
     const examId = req.params.examId;

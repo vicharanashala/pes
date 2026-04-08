@@ -92,6 +92,7 @@ export const getAllCourses = async (_req: Request, res: Response) => {
 
     if (!courses || courses.length === 0) {
       res.status(404).json({ message: "No courses found" });
+      return;
     }
 
     const filtered = courses.map((course) => ({
@@ -111,6 +112,7 @@ export const getBatchesByCourse = async (req: Request, res: Response) => {
     const { courseId } = req.query;
     if (!courseId) {
       res.status(400).json({ message: "courseId is required" });
+      return;
     }
     const batches = await Batch.find({ course: courseId }).select("_id name");
     res.json({ batches });

@@ -13,6 +13,7 @@ import ViewMarks from "../components/student/ViewMarks";
 import DashboardOverview from "../components/student/DashboardOverview";
 import PeerEvaluationsPending from "../components/student/PeerEvaluationsPending";
 import EnrollmentSection from "../components/student/EnrollmentSection";
+import StudentLeaves from "../components/student/StudentLeaves";
 
 const PORT = import.meta.env.VITE_BACKEND_PORT || 5000;
 
@@ -87,6 +88,7 @@ const StudentDashboard = () => {
             case 'enrollment': return <EnrollmentSection darkMode={darkMode} />;
             case 'peerEvaluation': return <PeerEvaluationsPending darkMode={darkMode} />;
             case 'viewMarks': return <ViewMarks darkMode={darkMode} />;
+            case 'leaves': return <StudentLeaves darkMode={darkMode} />;
             case 'profile': return <ProfileSection darkMode={darkMode} />;
             default: return <p className="text-center" style={{ color: currentPalette['text-muted'] }}>Select a menu</p>;
         }
@@ -110,6 +112,7 @@ const StudentDashboard = () => {
                             { key: 'courses', icon: FiBook, label: 'Courses' },
                             { key: 'enrollment', icon: FiUploadCloud, label: 'Enrollment' },
                             { key: 'peerEvaluation', icon: FiUsers, label: 'Peer Evaluation' },
+                            { key: 'leaves', icon: FiBook, label: 'Leaves & Extra' },
                             { key: 'viewMarks', icon: FiCheckCircle, label: 'View Marks' },
                             { key: 'profile', icon: FiUser, label: 'Profile' },
                         ].map(({ key, icon: Icon, label }) => (

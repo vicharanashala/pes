@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
-import { FiDownload, FiUserPlus } from "react-icons/fi";
+import { FiDownload, FiUserPlus, FiCheckCircle, FiXCircle, FiInbox } from "react-icons/fi";
 import { motion, AnimatePresence } from "framer-motion";
 
 const PORT = import.meta.env.VITE_BACKEND_PORT || 5000;
@@ -28,6 +28,16 @@ const palette = {
   'accent-lilac': '#C8A2C8',
 };
 
+interface PendingEnrollment {
+  _id: string;
+  studentId: { _id: string; name: string; email: string };
+  courseId: { _id: string; name: string; code: string };
+  batchId: { _id: string; name: string };
+  status: string;
+  notes?: string;
+  createdAt: string;
+}
+
 const TeacherCourses = () => {
   const [courses, setCourses] = useState<Course[] | null>(null);
   const [showEnrollModal, setShowEnrollModal] = useState(false);
@@ -37,6 +47,12 @@ const TeacherCourses = () => {
   const [, setCsvFileName] = useState("");
   const [enrollError, setEnrollError] = useState("");
   const [enrollSuccess, setEnrollSuccess] = useState(false);
+
+  // Pending enrollment requests
+  const [pendingEnrollments, setPendingEnrollments] = useState<PendingEnrollment[]>([]);
+  const [showPendingModal, setShowPendingModal] = useState(false);
+  const [pendingLoading, setPendingLoading] = useState(false);
+  const [reviewingId, setReviewingId] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchCourses = async () => {
@@ -53,6 +69,45 @@ const TeacherCourses = () => {
     };
     fetchCourses();
   }, []);
+
+  // Fetch pending enrollment requests
+  const fetchPendingEnrollments = async () => {
+    setPendingLoading(true);
+    try {
+      const token = localStorage.getItem("token");
+      const res = await axios.get(`http://localhost:${PORT}/api/teacher/enrollments/pending`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      setPendingEnrollments(res.data?.enrollments || []);
+    } catch (err) {
+      console.error("Failed to fetch pending enrollments", err);
+      setPendingEnrollments([]);
+    } finally {
+      setPendingLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchPendingEnrollments();
+  }, []);
+
+  const handleReviewEnrollment = async (enrollmentId: string, status: "completed" | "rejected") => {
+    setReviewingId(enrollmentId);
+    try {
+      const token = localStorage.getItem("token");
+      await axios.post(
+        `http://localhost:${PORT}/api/teacher/enrollments/review`,
+        { enrollmentId, status },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      // Remove reviewed item from list
+      setPendingEnrollments((prev) => prev.filter((e) => e._id !== enrollmentId));
+    } catch (err) {
+      console.error("Failed to review enrollment", err);
+    } finally {
+      setReviewingId(null);
+    }
+  };
 
   const handleDownloadCSV = async (course: Course, batch: Batch) => {
     const token = localStorage.getItem("token");
@@ -172,9 +227,30 @@ const TeacherCourses = () => {
 
   return (
     <div className="flex flex-col items-center justify-start w-full h-full pt-10 pb-4">
-      <h2 className="text-3xl font-extrabold mb-10 text-center drop-shadow" style={{ color: palette['text-dark'] }}>
+      <h2 className="text-3xl font-extrabold mb-4 text-center drop-shadow" style={{ color: palette['text-dark'] }}>
         Courses and Batches
       </h2>
+
+      {/* Pending Enrollment Requests Button */}
+      <motion.button
+        className="mb-8 px-6 py-3 rounded-xl font-bold flex items-center gap-3 shadow-lg relative"
+        style={{
+          backgroundColor: pendingEnrollments.length > 0 ? '#7c3aed' : palette['accent-lilac'],
+          color: '#fff',
+          boxShadow: `0 4px 20px ${pendingEnrollments.length > 0 ? '#7c3aed' : palette['accent-lilac']}50`,
+        }}
+        whileHover={{ scale: 1.04 }}
+        whileTap={{ scale: 0.97 }}
+        onClick={() => { setShowPendingModal(true); fetchPendingEnrollments(); }}
+      >
+        <FiInbox className="text-xl" />
+        Pending Enrollment Requests
+        {pendingEnrollments.length > 0 && (
+          <span className="absolute -top-2 -right-2 bg-red-500 text-white text-xs font-bold w-6 h-6 rounded-full flex items-center justify-center shadow">
+            {pendingEnrollments.length}
+          </span>
+        )}
+      </motion.button>
       <div className="w-full max-w-5xl">
         {courses === null ? (
           <p className="text-center text-lg font-medium" style={{ color: palette['text-muted'] }}>Loading courses...</p>
@@ -286,6 +362,92 @@ const TeacherCourses = () => {
                   </button>
                 </div>
               </form>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Pending Enrollment Requests Modal */}
+      <AnimatePresence>
+        {showPendingModal && (
+          <motion.div
+            className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-30 backdrop-blur-sm z-50"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+          >
+            <motion.div
+              className="bg-white rounded-2xl p-6 w-full max-w-2xl shadow-2xl border max-h-[85vh] overflow-y-auto"
+              initial={{ scale: 0.9, y: 30 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.9, y: 30 }}
+              transition={{ type: "spring", stiffness: 300, damping: 25 }}
+            >
+              <div className="flex justify-between items-center mb-6">
+                <h3 className="text-2xl font-bold" style={{ color: palette['text-dark'] }}>
+                  Pending Enrollment Requests
+                </h3>
+                <button
+                  onClick={() => setShowPendingModal(false)}
+                  className="text-gray-400 hover:text-gray-600 text-2xl font-bold"
+                >
+                  ×
+                </button>
+              </div>
+              {pendingLoading ? (
+                <p className="text-center py-8 text-gray-400 font-medium">Loading requests...</p>
+              ) : pendingEnrollments.length === 0 ? (
+                <p className="text-center py-8 text-gray-500 font-medium">No pending enrollment requests.</p>
+              ) : (
+                <table className="w-full border-separate" style={{ borderSpacing: "0 10px" }}>
+                  <thead>
+                    <tr>
+                      <th className="py-3 px-4 rounded-l-xl text-sm font-semibold text-left" style={{ backgroundColor: palette['sidebar-bg'], color: palette['text-sidebar-dark'] }}>Student</th>
+                      <th className="py-3 px-4 text-sm font-semibold text-left" style={{ backgroundColor: palette['sidebar-bg'], color: palette['text-sidebar-dark'] }}>Course</th>
+                      <th className="py-3 px-4 text-sm font-semibold text-left" style={{ backgroundColor: palette['sidebar-bg'], color: palette['text-sidebar-dark'] }}>Batch</th>
+                      <th className="py-3 px-4 text-sm font-semibold text-left" style={{ backgroundColor: palette['sidebar-bg'], color: palette['text-sidebar-dark'] }}>Notes</th>
+                      <th className="py-3 px-4 rounded-r-xl text-sm font-semibold text-center" style={{ backgroundColor: palette['sidebar-bg'], color: palette['text-sidebar-dark'] }}>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pendingEnrollments.map((enr) => (
+                      <tr key={enr._id} style={{ backgroundColor: palette['bg-secondary'], color: palette['text-dark'] }}>
+                        <td className="px-4 py-3 rounded-l-xl">
+                          <div className="font-semibold text-sm">{enr.studentId?.name || "-"}</div>
+                          <div className="text-xs text-gray-400">{enr.studentId?.email || "-"}</div>
+                        </td>
+                        <td className="px-4 py-3 text-sm">{enr.courseId?.name || "-"}</td>
+                        <td className="px-4 py-3 text-sm">{enr.batchId?.name || "-"}</td>
+                        <td className="px-4 py-3 text-sm text-gray-500">{enr.notes || "-"}</td>
+                        <td className="px-4 py-3 rounded-r-xl">
+                          <div className="flex gap-2 justify-center">
+                            <motion.button
+                              className="px-3 py-1.5 rounded-lg font-semibold text-sm flex items-center gap-1"
+                              style={{ backgroundColor: '#22c55e', color: '#fff' }}
+                              whileHover={{ scale: 1.06 }}
+                              whileTap={{ scale: 0.95 }}
+                              disabled={reviewingId === enr._id}
+                              onClick={() => handleReviewEnrollment(enr._id, "completed")}
+                            >
+                              <FiCheckCircle /> Approve
+                            </motion.button>
+                            <motion.button
+                              className="px-3 py-1.5 rounded-lg font-semibold text-sm flex items-center gap-1"
+                              style={{ backgroundColor: '#ef4444', color: '#fff' }}
+                              whileHover={{ scale: 1.06 }}
+                              whileTap={{ scale: 0.95 }}
+                              disabled={reviewingId === enr._id}
+                              onClick={() => handleReviewEnrollment(enr._id, "rejected")}
+                            >
+                              <FiXCircle /> Reject
+                            </motion.button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
             </motion.div>
           </motion.div>
         )}

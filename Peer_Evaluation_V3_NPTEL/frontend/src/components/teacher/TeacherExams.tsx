@@ -38,6 +38,7 @@ interface Exam {
   endTime: string;
   numQuestions: number;
   k: number;
+  maxMarks?: number[];
   // questions?: { q?: string; max?: number; questionText?: string; maxMarks?: number }[];
 }
 
@@ -279,7 +280,6 @@ export default function TeacherExams() {
           {
             headers: {
               Authorization: `Bearer ${token}`,
-              "Content-Type": "multipart/form-data",
             },
           }
         );
@@ -309,7 +309,6 @@ export default function TeacherExams() {
         await axios.post(`http://localhost:${PORT}/api/teacher/${examId}/answer-key`, formData, {
           headers: {
             Authorization: `Bearer ${token}`,
-            "Content-Type": "multipart/form-data",
           },
         });
         toastAction("Answer key uploaded successfully", "success");
@@ -338,7 +337,6 @@ export default function TeacherExams() {
         await axios.post(`http://localhost:${PORT}/api/teacher/exams/${examId}/question-paper`, formData, {
           headers: {
             Authorization: `Bearer ${token}`,
-            "Content-Type": "multipart/form-data",
           },
         });
         toastAction("Question paper uploaded successfully", "success");

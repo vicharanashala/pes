@@ -10,11 +10,11 @@ interface AuthRequest extends Request {
 export const getStudentExamsByCourse = async (
   req: AuthRequest,
   res: Response,
-  next: NextFunction
+  next: NextFunction,
 ): Promise<void> => {
   try {
     const studentId = req.user.id;
-    const { courseId } = req.params; // or req.query if you prefer
+    const { courseId } = req.params;
 
     if (!courseId) {
       res.status(400).json({ error: "courseId is required" });
@@ -34,12 +34,9 @@ export const getStudentExamsByCourse = async (
 
     const batchIds = studentBatches.map((b) => b._id);
 
-    const now = new Date();
-
     const exams = await Exam.find({
       course: courseId,
       batch: { $in: batchIds },
-      endTime: { $gte: now },
     })
       .populate("course", "name code")
       .populate("batch", "name");
@@ -54,7 +51,7 @@ export const getStudentExamsByCourse = async (
 export const getStudentExams = async (
   req: Request,
   res: Response,
-  next: NextFunction
+  next: NextFunction,
 ): Promise<void> => {
   try {
     const studentId = (req as any).user.id;
@@ -69,14 +66,15 @@ export const getStudentExams = async (
     const batches = await Batch.find({ students: student._id });
     const batchIds = batches.map((b) => b._id);
 
-    const now = new Date();
+    // Return ALL exams the student is enrolled in (past, present, future)
+    // because leave requests are for peer evaluation which happens after the exam.
     const exams = await Exam.find({
       course: { $in: enrolledCourseIds },
       batch: { $in: batchIds },
-      endTime: { $gte: now },
     })
       .populate("course", "name code")
-      .populate("batch", "name");
+      .populate("batch", "name")
+      .sort({ endTime: -1 }); // show most recent first
 
     res.json({ exams });
   } catch (err) {

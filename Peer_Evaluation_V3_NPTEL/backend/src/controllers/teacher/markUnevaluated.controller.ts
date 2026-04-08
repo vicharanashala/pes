@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from "express";
 import { Evaluation } from "../../models/Evaluation.ts";
 import { Ticket } from "../../models/Ticket.ts";
 import { Batch } from "../../models/Batch.ts";
+import { Incentivization } from "../../models/Incentivization.ts";
 import AuthenticatedRequest from "../../middlewares/authMiddleware.ts";
 
 export const generateTicketsForPendingEvaluations = async (
@@ -20,7 +21,8 @@ export const generateTicketsForPendingEvaluations = async (
     const pendingEvaluations = await Evaluation.find({
       exam: examId,
       status: "pending",
-    });
+      isExtra: false, // Only penalize mandatory missed evaluations
+    }).populate('exam');
 
     if (pendingEvaluations.length === 0) {
       res.status(200).json({ message: "No pending evaluations found." });
@@ -85,6 +87,15 @@ export const generateTicketsForPendingEvaluations = async (
 
       await ticket.save();
       createdTickets.push(ticket);
+
+      // Apply penalty to the evaluator for missing mandatory evaluation
+      if (evalDoc.evaluator) {
+        await Incentivization.findOneAndUpdate(
+          { batch: (evalDoc.exam as any).batch || (await Batch.findOne({students: evalDoc.evaluatee}))?._id, student: evalDoc.evaluator },
+          { $inc: { penaltyPoints: 1 } },
+          { upsert: true, new: true }
+        );
+      }
     }
 
     if (createdTickets.length === 0) {

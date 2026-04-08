@@ -2,6 +2,7 @@ import { Response, NextFunction } from "express";
 import AuthenticatedRequest from "../../middlewares/authMiddleware.ts";
 import { Evaluation } from "../../models/Evaluation.ts";
 import { Submission } from "../../models/Submission.ts";
+import { LeaveRequest } from "../../models/LeaveRequest.ts";
 
 const PORT = process.env.PORT || 5000;
 
@@ -12,6 +13,13 @@ export const getPendingEvaluations = async (
 ) => {
   try {
     const studentId = req.user?._id;
+
+    // Find exams where this student has an approved leave
+    const approvedLeaves = await LeaveRequest.find({
+      student: studentId,
+      status: "approved",
+    }).select("exam");
+    const leaveExamIds = approvedLeaves.map((l) => l.exam.toString());
 
     const pending = await Evaluation.find({
       evaluator: studentId,
@@ -35,18 +43,18 @@ export const getPendingEvaluations = async (
           answerKeyMimeType?: string;
         };
 
-        if (
-          !exam ||
-          !ev.evaluatee ||
-          typeof ev.evaluatee !== "object" ||
-          !("_id" in ev.evaluatee)
-        ) {
+        if (!exam || !ev.evaluatee) {
+          return null;
+        }
+
+        // Skip evaluations for exams where the student has an approved leave
+        if (leaveExamIds.includes(exam._id.toString())) {
           return null;
         }
 
         const submission = await Submission.findOne({
           exam: exam._id,
-          student: ev.evaluatee._id,
+          student: ev.evaluatee,
         });
 
         return {

@@ -15,13 +15,6 @@ export default function OtpScreen() {
 
   const handleVerify = async () => {
     try {
-      console.log('Verifying OTP with:', { email, otp });
-      console.log('Registering with:', {
-          name,
-          email,
-          password,
-          role
-        });
       const otpRes = await axios.post(`http://localhost:${PORT}/api/auth/verify`, {
         email,
         otp,

@@ -28,6 +28,8 @@ import {
 } from "../../controllers/student/enrollment.controller.ts";
 import { getAnswerKeyPdf } from "../../controllers/student/answerKeyPdf.controller.ts";
 import { getQuestionPaperPdf } from "../../controllers/student/questionPaperPdf.controller.ts";
+import { requestLeave } from "../../controllers/student/leave.controller.ts";
+import { getExtraEvaluations, claimExtraEvaluation } from "../../controllers/student/extraEvaluations.controller.ts";
 const router = Router();
 const upload = multer();
 
@@ -55,10 +57,15 @@ router.get(
 );
 router.post("/change-password", authMiddleware, changePassword);
 router.post("/raise-ticket", authMiddleware, raiseTicket);
-router.post("/enrollment", authMiddleware, upload.none(), createEnrollment);
+router.post("/enrollment", authMiddleware, createEnrollment);
 router.get("/enrollment", authMiddleware, getStudentEnrollments);
 router.get("/all-courses", authMiddleware, getAllCourses);
 router.get("/batches-by-course", authMiddleware, getBatchesByCourse);
 router.get("/answer-key/:examId", authMiddleware, getAnswerKeyPdf);
 router.get("/question-paper/:examId", authMiddleware, getQuestionPaperPdf);
+
+router.post("/leave-request", authMiddleware, requestLeave);
+router.get("/extra-evaluations", authMiddleware, getExtraEvaluations);
+router.post("/claim-extra", authMiddleware, claimExtraEvaluation);
+
 export default router;
