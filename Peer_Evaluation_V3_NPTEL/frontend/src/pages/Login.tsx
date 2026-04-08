@@ -50,11 +50,6 @@ export default function Login() {
 
       if (role === 'admin') navigate('/admin');
       else if (role === 'teacher') navigate('/teacher');
-      else navigate('/dashboard');
-
-
-      if (role === 'admin') navigate('/admin');
-      else if (role === 'teacher') navigate('/teacher');
       else if (role === 'ta') navigate('/ta');
       else navigate('/dashboard');
     } catch (err) {

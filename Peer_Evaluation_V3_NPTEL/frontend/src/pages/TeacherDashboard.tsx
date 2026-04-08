@@ -1,7 +1,7 @@
 // frontend/src/components/teacher/TeacherDashboard.tsx
 import { useState, useEffect, type JSX } from "react";
 import { useNavigate } from "react-router-dom";
-import { FiMenu, FiHome, FiShield, FiBook, FiEdit, FiLogOut, FiSun, FiMoon,FiAlertCircle,FiCheckCircle } from "react-icons/fi";
+import { FiMenu, FiHome, FiShield, FiBook, FiEdit, FiLogOut, FiSun, FiMoon, FiAlertCircle, FiCheckCircle, FiUserMinus } from "react-icons/fi";
 import { motion, AnimatePresence } from "framer-motion";
 import TeacherResolvedTickets from "../components/teacher/TeacherResolvedTickets"; 
 import TeacherEscalatedTickets from "../components/teacher/TeacherEscalatedTickets";
@@ -10,6 +10,7 @@ import TeacherManageRoles from "../components/teacher/ManageRoles";
 import TeacherCourses from "../components/teacher/TeacherCourses";
 import TeacherExams from "../components/teacher/TeacherExams";
 import ChangePassword from "../components/teacher/ChangePassword";
+import TeacherLeavesRequests from "../components/teacher/TeacherLeavesRequests";
 
 const PORT = import.meta.env.VITE_BACKEND_PORT || 5000;
 
@@ -105,6 +106,7 @@ const TeacherDashboard = () => {
     roles: <TeacherManageRoles />,
     courses: <TeacherCourses />,
     exams: <TeacherExams />,
+    leaves: <TeacherLeavesRequests />,
     tickets: <TeacherEscalatedTickets />,
      resolved: <TeacherResolvedTickets />,
   };
@@ -114,6 +116,7 @@ const TeacherDashboard = () => {
     roles: FiShield,
     courses: FiBook,
     exams: FiEdit,
+    leaves: FiUserMinus,
      tickets: FiAlertCircle,
      resolved: FiCheckCircle,
   };

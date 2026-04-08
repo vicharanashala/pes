@@ -100,7 +100,6 @@ const CourseExams = ({ courseId, onBack, darkMode }: Props) => {
         {
           headers: {
             Authorization: `Bearer ${localStorage.getItem('token')}`,
-            'Content-Type': 'multipart/form-data',
           },
         }
       );

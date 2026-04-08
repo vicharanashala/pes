@@ -169,7 +169,8 @@ export default function Register() {
             <option value="student">Student</option>
             <option value="teacher">Professor</option>
             {/*<option value="ta">TA</option>*/}
-            {/*<option value="admin">Admin</option>*/}
+            {/* Admin option removed — admins are assigned manually */}
+            {/* <option value="admin">Admin</option> */}
           </select>
 
           <button

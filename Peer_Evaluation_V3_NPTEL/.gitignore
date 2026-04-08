@@ -6,6 +6,8 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
+.output.log
+**/.output.log
 
 # Dependency directories
 node_modules
@@ -28,6 +30,7 @@ dist-ssr
 .env.development.local
 .env.test.local
 .env.production.local
+**/.env
 
 # Editor directories and files
 .vscode/*
@@ -39,9 +42,14 @@ dist-ssr
 *.sln
 *.sw?
 
+# Dependency directories (nested)
 **/node_modules
-**/*.json
-**/.env
-**/vite.config.ts
-Peer_Evaluation_V3_NPTEL/backend/package-lock.json
+
+# Lock files (frontend lock kept, backend excluded)
+backend/package-lock.json
+
+# Temporary / generated files
+*.zip
+temp_*.txt
+
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.

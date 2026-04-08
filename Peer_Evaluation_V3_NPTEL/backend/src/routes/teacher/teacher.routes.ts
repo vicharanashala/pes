@@ -29,13 +29,13 @@ import {
   getAllStudents,
   getTaCandidates,
 } from "../../controllers/teacher/getAllStudents.controller.ts";
-import { enrollStudents } from "../../controllers/teacher/teacherEnroll.controller.ts";
-import { getBatchStudents2 } from "../../controllers/teacher/teacherEnroll.controller.ts";
+import { enrollStudents, getBatchStudents2, getPendingEnrollments, reviewEnrollment } from "../../controllers/teacher/teacherEnroll.controller.ts";
 import { getBatchTA } from "../../controllers/teacher/getBatchTA.controller.ts";
 import { generateQrPdfBundle } from "../../controllers/teacher/generateExamQrPdfBundle.controller.ts";
 import { handleBulkUploadScans } from "../../controllers/teacher/handleBulkUploadScans.controller.ts";
 import { generateTicketsForPendingEvaluations } from "../../controllers/teacher/markUnevaluated.controller.ts";
 import { generateEvaluationStatistics } from "../../controllers/teacher/statistics.controller.ts";
+import { getLeaveRequests, reviewLeaveRequest } from "../../controllers/teacher/leave.controller.ts";
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage() });
@@ -104,5 +104,13 @@ router.post(
 router.get("/escalated-tickets", authMiddleware, getAllEscalatedTickets);
 router.put("/resolve-ticket/:ticketId", authMiddleware, resolveTicket);
 router.get("/resolved-tickets", authMiddleware, getResolvedTickets);
+
+// Leave Requests
+router.get("/leave-requests", authMiddleware, getLeaveRequests);
+router.post("/review-leave", authMiddleware, reviewLeaveRequest);
+
+// Student Enrollment Requests
+router.get("/enrollments/pending", authMiddleware, getPendingEnrollments);
+router.post("/enrollments/review", authMiddleware, reviewEnrollment);
 
 export default router;
