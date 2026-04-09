@@ -54,7 +54,13 @@ export const submitPeerEvaluation = async (
         "relatedResource.type": "evaluation",
         "relatedResource.id": evaluation._id,
       },
-      { $set: { read: true } }
+      {
+        $set: {
+          read: true,
+          status: "read",
+          readAt: new Date(),
+        },
+      }
     );
 
     res.json({ message: "Evaluation submitted" });

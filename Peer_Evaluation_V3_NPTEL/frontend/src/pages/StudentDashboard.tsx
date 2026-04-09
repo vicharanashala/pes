@@ -39,6 +39,18 @@ const darkPalette = {
 
 const getColors = (isDarkMode: Boolean) => isDarkMode ? darkPalette : lightPalette;
 
+type NotificationItem = {
+    _id: string;
+    message: string;
+    read: boolean;
+    status: 'unread' | 'read' | 'dismissed';
+    createdAt: string;
+    relatedResource?: {
+        type: string;
+        id: string;
+    };
+};
+
 const StudentDashboard = () => {
     const [token] = useState(localStorage.getItem('token'));
     const [selectedCourseId, setSelectedCourseId] = useState<string | null>(null);
@@ -50,7 +62,7 @@ const StudentDashboard = () => {
     const [showProfilePopup, setShowProfilePopup] = useState(false);
     const [showNotifications, setShowNotifications] = useState(false);
     const [profileData, setProfileData] = useState({ name: "", email: "", role: "", isTA: false });
-    const [warningPopup, setWarningPopup] = useState<any | null>(null);
+    const [warningPopup, setWarningPopup] = useState<NotificationItem | null>(null);
 
     const navigate = useNavigate();
     const location = useLocation();
@@ -61,7 +73,7 @@ const StudentDashboard = () => {
         else document.documentElement.classList.remove('dark');
     }, [darkMode]);
 
-    const { data: notifications = [], refetch: refetchNotifications } = useQuery({
+    const { data: notifications = [], refetch: refetchNotifications } = useQuery<NotificationItem[]>({
         queryKey: ['notifications'],
         queryFn: async () => {
             const { data } = await axios.get(`http://localhost:${PORT}/api/notifications`, {
@@ -72,10 +84,17 @@ const StudentDashboard = () => {
         enabled: !!token,
         refetchInterval: 30000 // Poll every 30 seconds
     });
-    const unreadCount = notifications.filter((n: any) => !n.read).length;
+    const unreadCount = notifications.filter((n) => !n.read).length;
 
     const markAsRead = async (id: string) => {
         await axios.put(`http://localhost:${PORT}/api/notifications/read`, { id }, {
+            headers: { Authorization: `Bearer ${token}` }
+        });
+        refetchNotifications();
+    };
+
+    const dismissNotification = async (id: string) => {
+        await axios.put(`http://localhost:${PORT}/api/notifications/dismiss`, { id }, {
             headers: { Authorization: `Bearer ${token}` }
         });
         if (warningPopup?._id === id) {
@@ -104,16 +123,18 @@ const StudentDashboard = () => {
 
     useEffect(() => {
         const missedDeadlineNotification = notifications.find(
-            (notification: any) =>
-                !notification.read &&
+            (notification) =>
+                notification.status === 'unread' &&
                 typeof notification.message === 'string' &&
-                notification.message.includes('missed an evaluation deadline')
+                notification.message.includes('missed the evaluation deadline')
         );
 
         if (missedDeadlineNotification) {
             setWarningPopup(missedDeadlineNotification);
+        } else if (warningPopup && !notifications.some((notification) => notification._id === warningPopup._id)) {
+            setWarningPopup(null);
         }
-    }, [notifications]);
+    }, [notifications, warningPopup]);
 
     const handleLogout = () => {
         localStorage.removeItem("token");
@@ -204,7 +225,7 @@ const StudentDashboard = () => {
                                     color: darkMode ? '#fee2e2' : '#7f1d1d',
                                 }}
                             >
-                                Dismiss
+                                Mark as read
                             </button>
                         </div>
                     </div>
@@ -237,14 +258,48 @@ const StudentDashboard = () => {
                                     {notifications.length === 0 ? (
                                         <p className="text-center text-sm py-4 italic" style={{ color: currentPalette['text-muted'] }}>No notifications</p>
                                     ) : (
-                                        notifications.map((n: any) => (
+                                        notifications.map((n) => (
                                             <div key={n._id} onClick={() => !n.read && markAsRead(n._id)}
-                                                 className={`p-3 border-b cursor-pointer transition-colors ${n.read ? 'opacity-60' : 'bg-red-50 hover:bg-red-100'}`}
+                                                 className={`p-3 border-b transition-colors ${n.read ? 'opacity-80' : 'cursor-pointer bg-red-50 hover:bg-red-100'}`}
                                                  style={{ borderColor: currentPalette['border-soft'] }}>
-                                                <p className="text-sm font-medium" style={{ color: n.read ? currentPalette['text-dark'] : '#b91c1c' }}>{n.message}</p>
-                                                <p className="text-xs pt-1" style={{ color: currentPalette['text-muted'] }}>
-                                                    {new Date(n.createdAt).toLocaleString()}
-                                                </p>
+                                                <div className="flex items-start justify-between gap-3">
+                                                    <div>
+                                                        <div className="flex items-center gap-2 mb-1">
+                                                            <span
+                                                                className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide"
+                                                                style={{
+                                                                    backgroundColor: n.status === 'unread'
+                                                                        ? (darkMode ? '#7f1d1d' : '#fee2e2')
+                                                                        : (darkMode ? '#1e3a8a' : '#dbeafe'),
+                                                                    color: n.status === 'unread'
+                                                                        ? (darkMode ? '#fee2e2' : '#991b1b')
+                                                                        : (darkMode ? '#dbeafe' : '#1d4ed8'),
+                                                                }}
+                                                            >
+                                                                {n.status}
+                                                            </span>
+                                                        </div>
+                                                        <p className="text-sm font-medium" style={{ color: n.read ? currentPalette['text-dark'] : '#b91c1c' }}>{n.message}</p>
+                                                        <p className="text-xs pt-1" style={{ color: currentPalette['text-muted'] }}>
+                                                            {new Date(n.createdAt).toLocaleString()}
+                                                        </p>
+                                                    </div>
+                                                    {n.status === 'read' && (
+                                                        <button
+                                                            onClick={(event) => {
+                                                                event.stopPropagation();
+                                                                dismissNotification(n._id);
+                                                            }}
+                                                            className="px-2 py-1 rounded-md text-xs font-semibold"
+                                                            style={{
+                                                                backgroundColor: darkMode ? '#1f2937' : '#eef2ff',
+                                                                color: darkMode ? '#e5e7eb' : '#4338ca',
+                                                            }}
+                                                        >
+                                                            Dismiss
+                                                        </button>
+                                                    )}
+                                                </div>
                                             </div>
                                         ))
                                     )}

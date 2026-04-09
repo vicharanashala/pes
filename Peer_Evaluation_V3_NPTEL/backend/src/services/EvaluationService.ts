@@ -15,7 +15,7 @@ export const ESCALATION_REASSIGNMENT_THRESHOLD =
 
 export class EvaluationService {
   
-  static async applyAccountabilityPenalty(userId: Types.ObjectId) {
+  static async applyAccountabilityPenalty(userId: Types.ObjectId, evaluationId?: Types.ObjectId) {
     const student = await User.findById(userId);
     if (!student) return;
 
@@ -42,7 +42,13 @@ export class EvaluationService {
 
     await Notification.create({
       recipient: student._id,
-      message: `You missed an evaluation deadline. Your accountability record has been updated.`,
+      message: `You missed the evaluation deadline for an assigned task. The task is now overdue and your accountability record has been updated.`,
+      relatedResource: evaluationId
+        ? {
+            type: 'evaluation',
+            id: evaluationId,
+          }
+        : undefined,
     });
   }
 
@@ -83,7 +89,7 @@ export class EvaluationService {
 
     // Apply penalties only for regular reassignment flows, not manual overrides.
     if (!override) {
-      await this.applyAccountabilityPenalty(previousEvaluatorId);
+      await this.applyAccountabilityPenalty(previousEvaluatorId, evaluation._id as Types.ObjectId);
     }
 
     // Prevent infinite reassignment loops
