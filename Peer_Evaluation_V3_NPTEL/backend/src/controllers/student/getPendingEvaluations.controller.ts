@@ -15,7 +15,7 @@ export const getPendingEvaluations = async (
 
     const pending = await Evaluation.find({
       evaluator: studentId,
-      status: "pending",
+      status: { $in: ["pending", "overdue"] },
     })
       .populate({
         path: "exam",
@@ -35,18 +35,16 @@ export const getPendingEvaluations = async (
           answerKeyMimeType?: string;
         };
 
-        if (
-          !exam ||
-          !ev.evaluatee ||
-          typeof ev.evaluatee !== "object" ||
-          !("_id" in ev.evaluatee)
-        ) {
+        if (!exam || !ev.evaluatee) {
           return null;
         }
 
+        // Get submission for the target evaluatee
+        const evaluateeId = ev.evaluatee._id || ev.evaluatee;
+
         const submission = await Submission.findOne({
           exam: exam._id,
-          student: ev.evaluatee._id,
+          student: evaluateeId,
         });
 
         return {
@@ -66,6 +64,10 @@ export const getPendingEvaluations = async (
             exam.answerKeyPdf && exam.answerKeyMimeType
               ? `http://localhost:${PORT}/api/student/answer-key/${exam._id}`
               : null,
+          deadline: ev.deadline,
+          status: ev.status,
+          reassignmentCount: ev.reassignmentCount,
+          reassigned: ev.reassignmentCount > 0,
         };
       })
     );

@@ -7,7 +7,10 @@ export interface INotification extends Document {
     type: string;
     id: Types.ObjectId;
   };
+  status: "unread" | "read" | "dismissed";
   read: boolean;
+  readAt?: Date;
+  dismissedAt?: Date;
   createdAt: Date;
 }
 
@@ -18,7 +21,10 @@ const notificationSchema = new Schema<INotification>({
     type: { type: String, enum: ['evaluation', 'flag', 'exam'] },
     id: { type: Schema.Types.ObjectId }
   },
+  status: { type: String, enum: ['unread', 'read', 'dismissed'], default: 'unread' },
   read: { type: Boolean, default: false },
+  readAt: { type: Date },
+  dismissedAt: { type: Date },
   createdAt: { type: Date, default: Date.now }
 });
 

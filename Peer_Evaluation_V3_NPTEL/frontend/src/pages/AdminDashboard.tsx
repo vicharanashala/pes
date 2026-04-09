@@ -1,17 +1,51 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { FiMoon, FiSun } from 'react-icons/fi';
+import { FiBell, FiMoon, FiSun } from 'react-icons/fi';
 
 const PORT = import.meta.env.VITE_BACKEND_PORT || 5000;
 
-type Tab = 'home' | 'course' | 'batch'| 'role' ;
+type Tab = 'home' | 'course' | 'batch'| 'role' | 'monitoring';
 type Course = {
   _id: string;
   name: string;
   code: string;
   startDate: string;
   endDate: string;
+};
+
+type EvaluationOverviewItem = {
+  _id: string;
+  submissionId: string | null;
+  assignedStudent?: { _id: string; name: string; email: string };
+  evaluatee?: { _id: string; name: string; email: string };
+  exam?: { _id: string; title?: string };
+  deadline: string;
+  status: 'pending' | 'overdue' | 'completed' | 'escalated';
+  reassignmentCount: number;
+  isOverdue: boolean;
+  isFrequentlyReassigned: boolean;
+  isDashboardDemo?: boolean;
+};
+
+type MonitoringFilter = 'active' | 'all' | 'demo' | 'escalated' | 'completed';
+
+type EvaluationsOverview = {
+  statistics: {
+    total: number;
+    pending: number;
+    overdue: number;
+    escalated: number;
+    reassignedCount: number;
+  };
+  evaluations: EvaluationOverviewItem[];
+};
+
+type NotificationItem = {
+  _id: string;
+  message: string;
+  read: boolean;
+  createdAt: string;
 };
 
 const lightPalette = {
@@ -274,9 +308,10 @@ const AdminDashboard = () => {
   const [showSidebar, setShowSidebar] = useState(true);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [darkMode, setDarkMode] = useState(() => localStorage.getItem('darkMode') === 'true');
+  const [showNotifications, setShowNotifications] = useState(false);
   
   // Data State
-  const [counts, setCounts] = useState({ teachers: 0, courses: 0, students: 0 });
+  const [counts, setCounts] = useState({ teachers: 0, courses: 0, students: 0, batches: 0, exams: 0 });
   const [profileData, setProfileData] = useState({ name: "", email: "", role: "" });
   const [showProfilePopup, setShowProfilePopup] = useState(false);
   const [courses, setCourses] = useState<Course[]>([]);
@@ -286,6 +321,13 @@ const AdminDashboard = () => {
   const [batches, setBatches] = useState<any[]>([]);
   const [batchInstructor, setBatchInstructor] = useState('');
   const [allUsers, setAllUsers] = useState<{ _id: string | number | readonly string[] | undefined; role: string; email: string; name: string }[]>([]);
+  const [evaluationsOverview, setEvaluationsOverview] = useState<EvaluationsOverview>({
+    statistics: { total: 0, pending: 0, overdue: 0, escalated: 0, reassignedCount: 0 },
+    evaluations: [],
+  });
+  const [monitoringFilter, setMonitoringFilter] = useState<MonitoringFilter>('active');
+  const [deadlineDrafts, setDeadlineDrafts] = useState<Record<string, string>>({});
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
 
   // Form & Message State
   const [courseName, setCourseName] = useState('');
@@ -299,6 +341,46 @@ const AdminDashboard = () => {
   const [toastType, setToastType] = useState<'success' | 'error'>('success');
 
   const currentPalette = getColors(darkMode); // Get current palette based on dark mode state
+  const unreadNotificationCount = notifications.filter((notification) => !notification.read).length;
+  const filteredEvaluations = useMemo(() => {
+    const filtered = evaluationsOverview.evaluations.filter((evaluation) => {
+      if (monitoringFilter === 'active') {
+        return !['completed', 'escalated'].includes(evaluation.status);
+      }
+
+      if (monitoringFilter === 'demo') {
+        return evaluation.isDashboardDemo === true;
+      }
+
+      if (monitoringFilter === 'escalated') {
+        return evaluation.status === 'escalated';
+      }
+
+      if (monitoringFilter === 'completed') {
+        return evaluation.status === 'completed';
+      }
+
+      return true;
+    });
+
+    return filtered.sort((left, right) => {
+      const getPriority = (evaluation: EvaluationOverviewItem) => {
+        if (evaluation.isOverdue) return 0;
+        if (evaluation.status === 'pending') return 1;
+        if (evaluation.status === 'overdue') return 2;
+        if (evaluation.status === 'escalated') return 3;
+        if (evaluation.status === 'completed') return 4;
+        return 5;
+      };
+
+      const priorityDifference = getPriority(left) - getPriority(right);
+      if (priorityDifference !== 0) {
+        return priorityDifference;
+      }
+
+      return new Date(left.deadline).getTime() - new Date(right.deadline).getTime();
+    });
+  }, [evaluationsOverview.evaluations, monitoringFilter]);
 
   // Apply dark mode on initial load and when it changes
   useEffect(() => {
@@ -315,6 +397,37 @@ const AdminDashboard = () => {
     setToastMessage(message);
     setToastType(type);
     setTimeout(() => setToastMessage(''), 3000);
+  };
+
+  const refreshEvaluationsOverview = () =>
+    fetchData(
+      `http://localhost:${PORT}/api/admin/evaluations/overview`,
+      setEvaluationsOverview,
+      'Failed to fetch evaluations overview'
+    );
+
+  const fetchNotifications = async () => {
+    try {
+      const res = await axios.get(`http://localhost:${PORT}/api/notifications`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      setNotifications(res.data.notifications || []);
+    } catch (error) {
+      console.error('Failed to fetch notifications', error);
+    }
+  };
+
+  const markNotificationRead = async (id: string) => {
+    try {
+      await axios.put(
+        `http://localhost:${PORT}/api/notifications/read`,
+        { id },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      fetchNotifications();
+    } catch (error) {
+      console.error('Failed to mark notification as read', error);
+    }
   };
 
   const ProfileSVG = () => (
@@ -357,7 +470,43 @@ const AdminDashboard = () => {
     fetchData(`http://localhost:${PORT}/api/dashboard/profile`, setProfileData, 'Failed to fetch profile');
     fetchData(`http://localhost:${PORT}/api/dashboard/counts`, setCounts, 'Failed to fetch counts');
     fetchData(`http://localhost:${PORT}/api/admin/users`, setAllUsers, 'Failed to fetch users');
+    fetchNotifications();
   }, [token, navigate]);
+
+  useEffect(() => {
+    if (!token) return;
+
+    const intervalId = window.setInterval(() => {
+      fetchNotifications();
+    }, 30000);
+
+    return () => window.clearInterval(intervalId);
+  }, [token]);
+
+  useEffect(() => {
+    if (activeTab !== 'monitoring') return;
+
+    refreshEvaluationsOverview();
+    const intervalId = window.setInterval(() => {
+      refreshEvaluationsOverview();
+    }, 15000);
+
+    return () => window.clearInterval(intervalId);
+  }, [activeTab]);
+
+  useEffect(() => {
+    setDeadlineDrafts((current) => {
+      const next = { ...current };
+      evaluationsOverview.evaluations.forEach((evaluation) => {
+        if (!next[evaluation._id]) {
+          const date = new Date(evaluation.deadline);
+          date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
+          next[evaluation._id] = date.toISOString().slice(0, 16);
+        }
+      });
+      return next;
+    });
+  }, [evaluationsOverview.evaluations]);
   
   // Fetch data based on active tab
   useEffect(() => {
@@ -371,6 +520,9 @@ const AdminDashboard = () => {
     }
     if(activeTab === 'role') {
         fetchData(`http://localhost:${PORT}/api/admin/users`, setAllUsers, 'Failed to fetch users');
+    }
+    if (activeTab === 'monitoring') {
+        refreshEvaluationsOverview();
     }
   }, [activeTab]);
 
@@ -480,6 +632,84 @@ const AdminDashboard = () => {
     }
   };
 
+  const handleReassignTask = async (id: string) => {
+    try {
+      await axios.post(`http://localhost:${PORT}/api/admin/evaluations/reassign/${id}`, {}, { headers: { Authorization: `Bearer ${token}` } });
+      showToast('Task reassigned successfully');
+      refreshEvaluationsOverview();
+    } catch (error) {
+      console.error(error);
+      showToast('Failed to reassign task', 'error');
+    }
+  };
+
+  const handleOverrideReassignTask = async (id: string) => {
+    try {
+      await axios.post(
+        `http://localhost:${PORT}/api/admin/evaluations/reassign/${id}/override`,
+        {},
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      showToast('Reassignment overridden successfully');
+      refreshEvaluationsOverview();
+    } catch (error) {
+      console.error(error);
+      showToast('Failed to override reassignment', 'error');
+    }
+  };
+
+  const handleEscalateTask = async (id: string) => {
+    try {
+      await axios.post(`http://localhost:${PORT}/api/admin/evaluations/escalate/${id}`, {}, { headers: { Authorization: `Bearer ${token}` } });
+      showToast('Task escalated to TA/Teacher successfully');
+      refreshEvaluationsOverview();
+    } catch (error) {
+      console.error(error);
+      showToast('Failed to escalate task', 'error');
+    }
+  };
+
+  const handleDeadlineDraftChange = (id: string, value: string) => {
+    setDeadlineDrafts((current) => ({ ...current, [id]: value }));
+  };
+
+  const handleDeadlineSave = async (id: string) => {
+    const deadline = deadlineDrafts[id];
+    if (!deadline) {
+      showToast('Please choose a valid deadline', 'error');
+      return;
+    }
+
+    try {
+      await axios.put(
+        `http://localhost:${PORT}/api/admin/evaluations/${id}/deadline`,
+        { deadline },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      showToast('Deadline updated successfully');
+      refreshEvaluationsOverview();
+    } catch (error) {
+      console.error(error);
+      showToast('Failed to update deadline', 'error');
+    }
+  };
+
+  const handleResetDemoData = async () => {
+    try {
+      await axios.post(
+        `http://localhost:${PORT}/api/admin/evaluations/reset-demo-data`,
+        {},
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      showToast('Demo data reset successfully');
+      setMonitoringFilter('demo');
+      refreshEvaluationsOverview();
+    } catch (error) {
+      console.error(error);
+      showToast('Failed to reset demo data', 'error');
+    }
+  };
+
   const handleLogout = () => {
     localStorage.clear();
     navigate('/');
@@ -552,6 +782,7 @@ const AdminDashboard = () => {
                 { label: 'Manage Courses', tab: 'course' },
                 { label: 'Manage Batches', tab: 'batch' },
                 { label: 'Manage Roles', tab: 'role' },
+                { label: 'Monitoring', tab: 'monitoring' },
               ].map((btn) => (
                 <button
                   key={btn.tab}
@@ -927,6 +1158,256 @@ const AdminDashboard = () => {
             </Card>
           </div>
         );
+      case 'monitoring':
+        return (
+          <div className="grid grid-cols-1 gap-8 w-full max-w-6xl">
+            <div className="grid grid-cols-1 md:grid-cols-5 gap-6 mb-2">
+              {[
+                { label: 'Total Evaluations', value: evaluationsOverview.statistics.total, color: currentPalette['accent-purple'] },
+                { label: 'Pending Evaluations', value: evaluationsOverview.statistics.pending, color: currentPalette['accent-lilac'] },
+                { label: 'Overdue Evaluations', value: evaluationsOverview.statistics.overdue, color: currentPalette['accent-pink'] },
+                { label: 'Escalated Tasks', value: evaluationsOverview.statistics.escalated, color: currentPalette['accent-light-purple'] },
+                { label: 'Reassigned Tasks', value: evaluationsOverview.statistics.reassignedCount, color: currentPalette['accent-bright-yellow'] },
+              ].map((stat, idx) => (
+                <div key={idx} className="p-6 rounded-xl shadow-md text-center" style={{ backgroundColor: currentPalette['bg-secondary'], borderBottom: `4px solid ${stat.color}` }}>
+                  <p className="text-sm font-semibold uppercase tracking-wider mb-2" style={{ color: currentPalette['text-muted'] }}>{stat.label}</p>
+                  <p className="text-4xl font-bold" style={{ color: currentPalette['text-dark'] }}>{stat.value}</p>
+                </div>
+              ))}
+            </div>
+
+            <Card title="Admin Dashboard Monitoring & Control" currentPalette={currentPalette}>
+              <div className="flex flex-wrap gap-3 items-center justify-between mb-6">
+                <div className="flex flex-wrap gap-2">
+                {([
+                  { key: 'active', label: 'Active First' },
+                  { key: 'all', label: 'All Tasks' },
+                  { key: 'demo', label: 'Demo Tasks Only' },
+                  { key: 'escalated', label: 'Escalated' },
+                  { key: 'completed', label: 'Completed' },
+                ] as { key: MonitoringFilter; label: string }[]).map((filterOption) => {
+                  const isSelected = monitoringFilter === filterOption.key;
+
+                  return (
+                    <button
+                      key={filterOption.key}
+                      onClick={() => setMonitoringFilter(filterOption.key)}
+                      className="px-3 py-2 text-xs rounded-full border transition-colors"
+                      style={{
+                        backgroundColor: isSelected ? currentPalette['accent-purple'] : currentPalette['bg-primary'],
+                        color: isSelected ? 'white' : currentPalette['text-dark'],
+                        borderColor: isSelected
+                          ? currentPalette['accent-purple']
+                          : currentPalette['border-soft'],
+                      }}
+                    >
+                      {filterOption.label}
+                    </button>
+                  );
+                })}
+                </div>
+                <button
+                  onClick={handleResetDemoData}
+                  className="px-4 py-2 text-xs rounded-full border transition-colors hover:opacity-90"
+                  style={{
+                    backgroundColor: currentPalette['accent-pink'],
+                    color: 'white',
+                    borderColor: currentPalette['accent-pink'],
+                  }}
+                >
+                  Reset Demo Data
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div
+                  className="rounded-xl p-4 border"
+                  style={{ backgroundColor: currentPalette['bg-primary'], borderColor: currentPalette['border-soft'] }}
+                >
+                  <p className="text-sm font-semibold uppercase tracking-wide mb-2" style={{ color: currentPalette['accent-pink'] }}>
+                    Overdue Tasks
+                  </p>
+                  <p style={{ color: currentPalette['text-muted'] }}>
+                    Tasks past their deadline are highlighted in red and should be reviewed first.
+                  </p>
+                </div>
+                <div
+                  className="rounded-xl p-4 border"
+                  style={{ backgroundColor: currentPalette['bg-primary'], borderColor: currentPalette['border-soft'] }}
+                >
+                  <p className="text-sm font-semibold uppercase tracking-wide mb-2" style={{ color: currentPalette['accent-bright-yellow'] }}>
+                    Frequently Reassigned Tasks
+                  </p>
+                  <p style={{ color: currentPalette['text-muted'] }}>
+                    Tasks with 3 or more reassignments are highlighted in amber for manual attention.
+                  </p>
+                </div>
+                <div
+                  className="rounded-xl p-4 border"
+                  style={{ backgroundColor: currentPalette['bg-primary'], borderColor: currentPalette['border-soft'] }}
+                >
+                  <p className="text-sm font-semibold uppercase tracking-wide mb-2" style={{ color: currentPalette['accent-light-purple'] }}>
+                    Escalated Tasks
+                  </p>
+                  <p style={{ color: currentPalette['text-muted'] }}>
+                    Escalated tasks remain visible in this list with a purple status and are no longer auto-reassigned.
+                  </p>
+                </div>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="min-w-full text-left text-sm" style={{ color: currentPalette['text-dark'] }}>
+                  <thead style={{ borderBottom: `2px solid ${currentPalette['border-soft']}` }}>
+                    <tr>
+                      <th className="py-3 px-4 font-semibold">Submission ID</th>
+                      <th className="py-3 px-4 font-semibold">Assigned Student</th>
+                      <th className="py-3 px-4 font-semibold">Status</th>
+                      <th className="py-3 px-4 font-semibold">Deadline</th>
+                      <th className="py-3 px-4 font-semibold text-center">Reassignment Count</th>
+                      <th className="py-3 px-4 font-semibold">Flags</th>
+                      <th className="py-3 px-4 font-semibold text-center">Admin Controls</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredEvaluations.map((evalObj) => {
+                      const isOverdue = evalObj.isOverdue;
+                      const isFreqReassigned = evalObj.isFrequentlyReassigned;
+                      
+                      let rowClasses = "border-b transition-colors ";
+                      if (isOverdue) rowClasses += "bg-red-50 dark:bg-red-900/20 ";
+                      else if (isFreqReassigned) rowClasses += "bg-amber-50 dark:bg-amber-900/20 ";
+
+                      const statusBadgeClass = isOverdue
+                        ? 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-200'
+                        : evalObj.status === 'completed'
+                          ? 'bg-green-100 text-green-800 dark:bg-green-800 dark:text-green-100'
+                          : evalObj.status === 'escalated'
+                            ? 'bg-purple-100 text-purple-800 dark:bg-purple-800 dark:text-purple-100'
+                            : 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200';
+                      
+                      return (
+                        <tr key={evalObj._id} className={rowClasses} style={{ borderColor: currentPalette['border-soft'] }}>
+                          <td className="py-3 px-4 text-xs font-mono" title={evalObj.submissionId ?? evalObj._id}>
+                            {evalObj.submissionId ? `...${evalObj.submissionId.slice(-6)}` : 'Not found'}
+                          </td>
+                          <td className="py-3 px-4">
+                            <div className="font-medium">{evalObj.assignedStudent?.name || 'Unknown'}</div>
+                            <div className="text-xs" style={{ color: currentPalette['text-muted'] }}>
+                              {evalObj.assignedStudent?.email || 'No email'}
+                            </div>
+                          </td>
+                          <td className="py-3 px-4">
+                            <span className={`px-2 py-1 rounded-full text-xs font-medium ${statusBadgeClass}`}>
+                              {isOverdue && evalObj.status !== 'completed' ? 'overdue' : evalObj.status}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4 min-w-[240px]">
+                            {evalObj.status === 'completed' ? (
+                              <div
+                                className="rounded-lg border px-3 py-2"
+                                style={{
+                                  backgroundColor: currentPalette['bg-primary'],
+                                  borderColor: currentPalette['border-soft'],
+                                  color: currentPalette['text-dark'],
+                                }}
+                              >
+                                <div className="text-sm font-medium">{new Date(evalObj.deadline).toLocaleString()}</div>
+                                <div className="text-xs mt-1" style={{ color: currentPalette['text-muted'] }}>
+                                  Deadline locked because this task is completed
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="flex flex-col gap-2">
+                                <input
+                                  type="datetime-local"
+                                  value={deadlineDrafts[evalObj._id] || ''}
+                                  onChange={(e) => handleDeadlineDraftChange(evalObj._id, e.target.value)}
+                                  className="px-3 py-2 rounded-lg border text-sm"
+                                  style={{
+                                    backgroundColor: isOverdue ? '#fef2f2' : currentPalette['bg-primary'],
+                                    borderColor: isOverdue ? '#ef4444' : currentPalette['border-soft'],
+                                    color: isOverdue ? '#b91c1c' : currentPalette['text-dark'],
+                                  }}
+                                />
+                                {isOverdue && (
+                                  <span className="text-xs font-medium text-red-700 dark:text-red-200">
+                                    Deadline passed. Review this task first.
+                                  </span>
+                                )}
+                                <button
+                                  onClick={() => handleDeadlineSave(evalObj._id)}
+                                  className="px-3 py-2 text-xs rounded border border-emerald-600 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-400 dark:text-emerald-300 dark:hover:bg-emerald-900/30 transition-colors"
+                                >
+                                  Save Deadline
+                                </button>
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 font-semibold text-center">
+                            <span className={isFreqReassigned ? "text-amber-600 dark:text-amber-400" : ""}>{evalObj.reassignmentCount}</span>
+                          </td>
+                          <td className="py-3 px-4">
+                            <div className="flex flex-wrap gap-2">
+                              {isOverdue && (
+                                <span className="px-2 py-1 rounded-full text-xs font-medium bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-200">
+                                  Overdue task
+                                </span>
+                              )}
+                              {isFreqReassigned && (
+                                <span className="px-2 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-200">
+                                  Frequently reassigned
+                                </span>
+                              )}
+                              {!isOverdue && !isFreqReassigned && (
+                                <span className="text-xs" style={{ color: currentPalette['text-muted'] }}>
+                                  No active flags
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="py-3 px-4 text-center">
+                            <div className="flex flex-wrap gap-2 justify-center">
+                              <button
+                                onClick={() => handleReassignTask(evalObj._id)}
+                                className="px-3 py-1 text-xs rounded border border-blue-600 text-blue-600 hover:bg-blue-50 dark:border-blue-400 dark:text-blue-400 dark:hover:bg-blue-900/30 transition-colors"
+                                disabled={evalObj.status === 'completed'}
+                              >
+                                Reassign Task
+                              </button>
+                              <button
+                                onClick={() => handleOverrideReassignTask(evalObj._id)}
+                                className="px-3 py-1 text-xs rounded border border-amber-600 text-amber-700 hover:bg-amber-50 dark:border-amber-400 dark:text-amber-300 dark:hover:bg-amber-900/30 transition-colors"
+                                disabled={evalObj.status === 'completed'}
+                              >
+                                Override Reassignment
+                              </button>
+                              <button
+                                onClick={() => handleEscalateTask(evalObj._id)}
+                                className="px-3 py-1 text-xs rounded border border-purple-600 text-purple-600 hover:bg-purple-50 dark:border-purple-400 dark:text-purple-400 dark:hover:bg-purple-900/30 transition-colors"
+                                disabled={evalObj.status === 'escalated' || evalObj.status === 'completed'}
+                              >
+                                Escalate to TA/Teacher
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+                {filteredEvaluations.length === 0 && (
+                  <p className="text-center py-6 text-sm" style={{ color: currentPalette['text-muted'] }}>
+                    {monitoringFilter === 'active'
+                      ? 'No active pending or overdue evaluations found right now.'
+                      : monitoringFilter === 'demo'
+                        ? 'No dashboard seed evaluations are visible right now.'
+                        : 'No evaluations found for this filter.'}
+                  </p>
+                )}
+              </div>
+            </Card>
+          </div>
+        );
       default:
         return null;
     }
@@ -1013,6 +1494,11 @@ const AdminDashboard = () => {
                       <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
                     </svg>
                 } text="Role Manager" />
+                <SidebarLink tabName="monitoring" icon={
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-activity">
+                      <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+                    </svg>
+                } text="Monitoring Center" />
               </ul>
           </div>
 
@@ -1043,6 +1529,70 @@ const AdminDashboard = () => {
         >
             <h1 className="text-xl font-bold uppercase" style={{ color: currentPalette['text-dark'] }}>{activeTab}</h1>
             <div className="flex items-center gap-4">
+                <div className="relative">
+                    <button
+                        onClick={() => {
+                          setShowNotifications(!showNotifications);
+                          setShowProfilePopup(false);
+                        }}
+                        className="relative h-12 w-12 rounded-full flex items-center justify-center shadow-md border-2"
+                        style={{
+                          backgroundColor: currentPalette['bg-primary'],
+                          color: currentPalette['text-dark'],
+                          borderColor: currentPalette['border-soft']
+                        }}
+                        title="Notifications"
+                    >
+                        <FiBell className="w-6 h-6" />
+                        {unreadNotificationCount > 0 && (
+                          <span className="absolute top-0 right-0 inline-flex items-center justify-center min-w-5 h-5 px-1 text-xs font-bold leading-none text-white transform translate-x-1/3 -translate-y-1/3 bg-red-600 rounded-full">
+                            {unreadNotificationCount}
+                          </span>
+                        )}
+                    </button>
+
+                    {showNotifications && (
+                        <div
+                          className="absolute right-0 mt-3 w-80 max-h-96 overflow-y-auto rounded-xl shadow-lg z-50 border"
+                          style={{
+                            backgroundColor: currentPalette['bg-secondary'],
+                            color: currentPalette['text-dark'],
+                            borderColor: currentPalette['border-soft']
+                          }}
+                        >
+                          <div className="p-4 border-b flex justify-between items-center" style={{ borderColor: currentPalette['border-soft'] }}>
+                            <h3 className="font-bold text-lg">Notifications</h3>
+                            <button onClick={() => setShowNotifications(false)} style={{ color: currentPalette['text-muted'] }}>×</button>
+                          </div>
+                          <div className="p-2">
+                            {notifications.length === 0 ? (
+                              <p className="text-center text-sm py-4 italic" style={{ color: currentPalette['text-muted'] }}>
+                                No notifications
+                              </p>
+                            ) : (
+                              notifications.map((notification) => (
+                                <div
+                                  key={notification._id}
+                                  onClick={() => !notification.read && markNotificationRead(notification._id)}
+                                  className={`p-3 border-b transition-colors ${notification.read ? 'opacity-70' : 'cursor-pointer bg-red-50 hover:bg-red-100 dark:bg-red-900/20 dark:hover:bg-red-900/30'}`}
+                                  style={{ borderColor: currentPalette['border-soft'] }}
+                                >
+                                  <p
+                                    className="text-sm font-medium"
+                                    style={{ color: notification.read ? currentPalette['text-dark'] : '#b91c1c' }}
+                                  >
+                                    {notification.message}
+                                  </p>
+                                  <p className="text-xs pt-1" style={{ color: currentPalette['text-muted'] }}>
+                                    {new Date(notification.createdAt).toLocaleString()}
+                                  </p>
+                                </div>
+                              ))
+                            )}
+                          </div>
+                        </div>
+                    )}
+                </div>
                 {/* Dark mode toggle - placed at the bottom right of the main content area */}
                 {/* To ensure it stays absolutely positioned relative to the main content area */}
                 <div className="fixed bottom-6 right-6 z-30"> 
@@ -1067,7 +1617,10 @@ const AdminDashboard = () => {
                 </div>
                 <div className="relative">
                     <button
-                        onClick={() => setShowProfilePopup(!showProfilePopup)}
+                        onClick={() => {
+                          setShowProfilePopup(!showProfilePopup);
+                          setShowNotifications(false);
+                        }}
                         className="p-2 flex items-center justify-center rounded-full border-2 border-transparent hover:border-blue-300 transition active:scale-95 bg-white shadow"
                         style={{ boxShadow: '0 2px 14px 0 rgba(87,65,141,0.16)' }}
                     >

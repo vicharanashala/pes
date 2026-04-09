@@ -1,0 +1,28 @@
+{
+  "name": "peer_eval_scheduler_demo",
+  "version": "1.0.0",
+  "description": "Backend for Peer Evaluation Scheduler",
+  "main": "app.js",
+  "type": "commonjs",
+
+  "scripts": {
+    "start": "node app.js",
+    "dev": "nodemon app.js"
+  },
+
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+
+  "dependencies": {
+    "express": "^5.2.1",
+    "mongoose": "^9.4.1",
+    "node-cron": "^4.2.1",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5"
+  },
+
+  "devDependencies": {
+    "nodemon": "^3.1.0"
+  }
+}
