@@ -66,6 +66,9 @@ export const getPendingEvaluations = async (
             exam.answerKeyPdf && exam.answerKeyMimeType
               ? `http://localhost:${PORT}/api/student/answer-key/${exam._id}`
               : null,
+          reassignmentCount: ev.reassignmentCount ?? 0,
+          reassignedAt: ev.reassignedAt ?? null,
+          reassignmentReason: ev.reassignmentReason ?? "",
         };
       })
     );

@@ -40,8 +40,6 @@ dist-ssr
 *.sw?
 
 **/node_modules
-**/*.json
 **/.env
-**/vite.config.ts
 Peer_Evaluation_V3_NPTEL/backend/package-lock.json
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.

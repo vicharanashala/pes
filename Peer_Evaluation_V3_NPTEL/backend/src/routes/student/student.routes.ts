@@ -12,6 +12,7 @@ import { submitAnswer } from "../../controllers/student/submitAnswer.controller.
 import { getSubmissions } from "../../controllers/student/getSubmissions.controller.ts";
 import { flagEvaluation } from "../../controllers/student/flagEvaluation.controller.ts"; // using correct file
 import { submitPeerEvaluation } from "../../controllers/student/submitPeerEvaluation.controller.ts";
+import { reassignPeerEvaluation } from "../../controllers/student/reassignPeerEvaluation.controller.ts";
 import { getSubmissionPdf } from "../../controllers/student/getSubmissionPdf.controller.ts";
 import { authMiddleware } from "../../middlewares/authMiddleware.ts";
 import {
@@ -47,6 +48,7 @@ router.post(
 router.get("/submissions", authMiddleware, getSubmissions);
 router.post("/flag-evaluation", authMiddleware, flagEvaluation);
 router.post("/submit-peer-evaluation", authMiddleware, submitPeerEvaluation);
+router.post("/reassign-peer-evaluation", authMiddleware, reassignPeerEvaluation);
 router.get("/submission-pdf/:submissionId", authMiddleware, getSubmissionPdf);
 router.get(
   "/enrolled-courses-batches",

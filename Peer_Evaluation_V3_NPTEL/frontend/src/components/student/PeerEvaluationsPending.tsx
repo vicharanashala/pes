@@ -3,6 +3,7 @@ import axios from "axios";
 import { FaRegSmileBeam, FaRegPaperPlane } from "react-icons/fa";
 import { BsStars } from "react-icons/bs";
 import { PiExam } from "react-icons/pi";
+import { HiOutlineSwitchHorizontal } from "react-icons/hi";
 
 const PORT = import.meta.env.VITE_BACKEND_PORT || 5000;
 
@@ -17,11 +18,14 @@ interface Evaluation {
     title: string;
     numQuestions: number;
     maxMarks: number[];
-    questions: string[];
+    questions: { questionText: string; maxMarks: number }[];
   };
   submissionId: string | null;
   pdfUrl: string | null;
   answerKeyUrl?: string | null;
+  reassignmentCount?: number;
+  reassignedAt?: string | null;
+  reassignmentReason?: string;
 }
 
 const pastelColors = [
@@ -41,26 +45,30 @@ const PeerEvaluationsPending = ({ darkMode }: Props) => {
   const [marks, setMarks] = useState<(number | '')[]>([]);
   const [feedback, setFeedback] = useState("");
   const [submitStatus, setSubmitStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
+  const [reassignStatus, setReassignStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
   const [markErrors, setMarkErrors] = useState<string[]>([]);
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [answerKeyUrl, setAnswerKeyUrl] = useState<string | null>(null);
+  const [reassignReason, setReassignReason] = useState("");
+  const [actionMessage, setActionMessage] = useState<string | null>(null);
+
+  const fetchPending = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const token = localStorage.getItem("token");
+      const res = await axios.get(`http://localhost:${PORT}/api/student/pending-evaluations`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      setPending(res.data.evaluations || []);
+    } catch (err: any) {
+      setError(err.response?.data?.error || err.response?.data?.message || "Failed to fetch pending evaluations");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    const fetchPending = async () => {
-      setLoading(true);
-      setError(null);
-      try {
-        const token = localStorage.getItem("token");
-        const res = await axios.get(`http://localhost:${PORT}/api/student/pending-evaluations`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        setPending(res.data.evaluations || []);
-      } catch (err: any) {
-        setError(err.response?.data?.error || err.response?.data?.message || "Failed to fetch pending evaluations");
-      } finally {
-        setLoading(false);
-      }
-    };
     fetchPending();
   }, []);
 
@@ -69,9 +77,12 @@ const PeerEvaluationsPending = ({ darkMode }: Props) => {
     setMarks(Array(ev.exam.numQuestions).fill(""));
     setFeedback("");
     setSubmitStatus("idle");
+    setReassignStatus("idle");
+    setActionMessage(null);
     setMarkErrors(Array(ev.exam.numQuestions).fill(""));
     setPdfUrl(null);
     setAnswerKeyUrl(null);
+    setReassignReason("");
 
     const token = localStorage.getItem("token");
 
@@ -123,6 +134,7 @@ const PeerEvaluationsPending = ({ darkMode }: Props) => {
 
   const isSubmitDisabled =
     submitStatus === "submitting" ||
+    reassignStatus === "submitting" ||
     !openEval ||
     marks.length !== openEval.exam.numQuestions ||
     marks.some(m => m === "" || typeof m !== "number") ||
@@ -133,7 +145,9 @@ const PeerEvaluationsPending = ({ darkMode }: Props) => {
     setMarks([]);
     setFeedback("");
     setSubmitStatus("idle");
+    setReassignStatus("idle");
     setMarkErrors([]);
+    setReassignReason("");
     if (pdfUrl) URL.revokeObjectURL(pdfUrl);
     if (answerKeyUrl) URL.revokeObjectURL(answerKeyUrl);
     setPdfUrl(null);
@@ -153,10 +167,37 @@ const PeerEvaluationsPending = ({ darkMode }: Props) => {
         headers: { Authorization: `Bearer ${token}` },
       });
       setSubmitStatus("success");
+      setActionMessage("Evaluation submitted successfully.");
       setPending(prev => prev.filter(ev => ev._id !== openEval._id));
       handleCloseModal();
-    } catch {
+      await fetchPending();
+    } catch (err: any) {
       setSubmitStatus("error");
+      setActionMessage(err.response?.data?.error || err.response?.data?.message || "Evaluation submission failed.");
+    }
+  };
+
+  const handleReassign = async () => {
+    if (!openEval || reassignStatus === "submitting" || submitStatus === "submitting") return;
+
+    setReassignStatus("submitting");
+    try {
+      const token = localStorage.getItem("token");
+      await axios.post(`http://localhost:${PORT}/api/student/reassign-peer-evaluation`, {
+        evaluationId: openEval._id,
+        reason: reassignReason,
+      }, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      setReassignStatus("success");
+      setActionMessage("This review has been reassigned to another student.");
+      setPending(prev => prev.filter(ev => ev._id !== openEval._id));
+      handleCloseModal();
+      await fetchPending();
+    } catch (err: any) {
+      setReassignStatus("error");
+      setActionMessage(err.response?.data?.error || err.response?.data?.message || "Reassignment could not be completed right now.");
     }
   };
 
@@ -166,6 +207,20 @@ const PeerEvaluationsPending = ({ darkMode }: Props) => {
         <FaRegSmileBeam className="text-4xl text-blue-400" />
         <h2 className="text-3xl font-bold">Pending Peer Evaluations</h2>
       </div>
+      {actionMessage && (
+        <div
+          className={`rounded-2xl border px-4 py-3 text-sm font-medium ${actionMessage.toLowerCase().includes("failed") || actionMessage.toLowerCase().includes("could not")
+            ? darkMode
+              ? "border-red-800 bg-red-950/40 text-red-200"
+              : "border-red-200 bg-red-50 text-red-700"
+            : darkMode
+              ? "border-emerald-800 bg-emerald-950/40 text-emerald-200"
+              : "border-emerald-200 bg-emerald-50 text-emerald-700"
+            }`}
+        >
+          {actionMessage}
+        </div>
+      )}
 
       {loading ? (
         <div className="flex flex-col items-center">
@@ -194,6 +249,11 @@ const PeerEvaluationsPending = ({ darkMode }: Props) => {
                 <div className="mb-2">
                   <span className="font-medium">Questions:</span> {ev.exam.numQuestions}
                 </div>
+                {(ev.reassignmentCount ?? 0) > 0 && (
+                  <div className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${darkMode ? 'bg-amber-900/60 text-amber-200' : 'bg-amber-100 text-amber-800'}`}>
+                    Reassigned {ev.reassignmentCount} time{(ev.reassignmentCount ?? 0) > 1 ? "s" : ""}
+                  </div>
+                )}
               </div>
               <button
                 className="mt-2 bg-gradient-to-r from-blue-400 to-purple-400 text-white px-4 py-2 rounded-xl hover:from-blue-500 hover:to-purple-500 transition font-bold shadow"
@@ -230,6 +290,15 @@ const PeerEvaluationsPending = ({ darkMode }: Props) => {
 
             <div className="w-2/5 space-y-4">
               <h3 className="text-2xl font-bold text-indigo-500">Evaluate: {openEval.exam.title}</h3>
+              <div className={`rounded-2xl border p-4 text-sm leading-6 ${darkMode ? 'border-amber-700 bg-amber-950/40 text-amber-100' : 'border-amber-200 bg-amber-50 text-amber-900'}`}>
+                If you are unsure how to review this submission, you can reassign it to another student without changing the rest of the peer-evaluation flow.
+              </div>
+              {(openEval.reassignmentCount ?? 0) > 0 && (
+                <div className={`rounded-2xl border p-4 text-sm ${darkMode ? 'border-sky-800 bg-sky-950/40 text-sky-100' : 'border-sky-200 bg-sky-50 text-sky-800'}`}>
+                  This evaluation has already been reassigned {openEval.reassignmentCount} time{(openEval.reassignmentCount ?? 0) > 1 ? "s" : ""}.
+                  {openEval.reassignmentReason ? ` Last reason: ${openEval.reassignmentReason}` : ""}
+                </div>
+              )}
               {Array.from({ length: openEval.exam.numQuestions }).map((_, idx) => (
                 <div key={idx} className="space-y-1">
                   <label className="block font-medium">Q{idx + 1} (Max: {openEval.exam.maxMarks[idx]})</label>
@@ -257,12 +326,37 @@ const PeerEvaluationsPending = ({ darkMode }: Props) => {
                   rows={4}
                 />
               </div>
+              <div className="space-y-1">
+                <label className="block font-medium">Reason for reassignment (optional)</label>
+                <textarea
+                  className={`w-full px-4 py-2 border rounded-xl resize-none focus:outline-none focus:ring-2 focus:ring-amber-400 transition-colors ${darkMode ? 'bg-gray-800 text-white border-gray-600 placeholder-gray-400' : 'bg-white text-black border-gray-300 placeholder-gray-500'}`}
+                  value={reassignReason}
+                  onChange={(e) => setReassignReason(e.target.value)}
+                  placeholder="Example: I am not confident evaluating this answer accurately."
+                  rows={3}
+                />
+              </div>
+              {reassignStatus === "error" && (
+                <p className="text-sm text-red-500">
+                  {actionMessage || "Reassignment could not be completed right now. Please try again."}
+                </p>
+              )}
               <div className="flex flex-wrap gap-4 justify-end mt-6">
                 <button
                   onClick={handleCloseModal}
                   className="bg-gray-300 text-gray-800 px-4 py-2 rounded-xl text-sm font-semibold"
                 >
                   Cancel
+                </button>
+                <button
+                  onClick={handleReassign}
+                  disabled={submitStatus === "submitting" || reassignStatus === "submitting"}
+                  className={`px-4 py-2 rounded-xl text-sm font-semibold flex items-center gap-2 ${submitStatus === "submitting" || reassignStatus === "submitting"
+                    ? 'bg-amber-200 text-amber-700 cursor-not-allowed'
+                    : 'bg-amber-500 text-white hover:bg-amber-600'
+                    }`}
+                >
+                  <HiOutlineSwitchHorizontal /> I Don't Know, Reassign
                 </button>
                 <button
                   onClick={handleSubmit}
