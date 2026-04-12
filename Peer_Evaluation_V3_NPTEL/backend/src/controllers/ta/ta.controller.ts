@@ -5,6 +5,7 @@ import { Notification } from '../../models/Notification.ts';
 import { Submission } from '../../models/Submission.ts';
 import { Ticket } from '../../models/Ticket.ts';
 import { TeacherTicket } from '../../models/TeacherTicket.ts';
+import { RecheckRequest } from '../../models/RecheckRequest.ts';
 // Add these imports at the top with existing imports
 import Enrollment from '../../models/Enrollment.ts';
 import { Batch } from '../../models/Batch.ts';
@@ -388,9 +389,20 @@ export const resolveTicket = async (
       await evaluation.save();
     }
 
-    // Update ticket status to closed
-    ticket.status = 'closed';
-    await ticket.save();
+    // Close the full recheck attempt if this ticket belongs to a recheck request.
+    if (ticket.recheckRequest) {
+      await RecheckRequest.findByIdAndUpdate(ticket.recheckRequest, {
+        status: 'closed',
+      });
+
+      await Ticket.updateMany(
+        { recheckRequest: ticket.recheckRequest, status: 'open' },
+        { status: 'closed' }
+      );
+    } else {
+      ticket.status = 'closed';
+      await ticket.save();
+    }
 
     // Notify the student who raised the ticket
     await Notification.create({
@@ -440,9 +452,20 @@ export const escalateTicketToTeacher = async (
       return;
     }
 
-    // Update ticket status to escalated
-    ticket.escalatedToTeacher = true;
-    await ticket.save();
+    // Mark full recheck attempt as escalated when linked.
+    if (ticket.recheckRequest) {
+      await RecheckRequest.findByIdAndUpdate(ticket.recheckRequest, {
+        status: 'escalated',
+      });
+
+      await Ticket.updateMany(
+        { recheckRequest: ticket.recheckRequest, status: 'open' },
+        { status: 'closed', escalatedToTeacher: true }
+      );
+    } else {
+      ticket.escalatedToTeacher = true;
+      await ticket.save();
+    }
 
     // Get the exam with batch information
     const exam = await Exam.findById(ticket.exam).populate({
@@ -482,7 +505,8 @@ export const escalateTicketToTeacher = async (
       description: `${reason}\n\nOriginal student message: ${ticket.message}`,
       student: ticket.student,
       ta: taId,
-      evaluationId: evaluation._id  // Use evaluation ID instead of exam ID
+      evaluationId: evaluation._id,  // Use evaluation ID instead of exam ID
+      recheckRequest: ticket.recheckRequest ?? undefined,
     });
 
     await teacherTicket.save();

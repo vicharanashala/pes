@@ -1,6 +1,17 @@
 import { Request, Response, NextFunction } from "express";
 import { Evaluation } from "../../models/Evaluation.ts";
 import { IUser } from "../../models/User.ts";
+import { RecheckRequest } from "../../models/RecheckRequest.ts";
+
+const DEFAULT_RECHECK_MAX_CHANCES = 2;
+
+const getMaxRecheckChances = (): number => {
+  const parsed = Number(process.env.RECHECK_MAX_CHANCES);
+  if (Number.isInteger(parsed) && parsed > 0) {
+    return parsed;
+  }
+  return DEFAULT_RECHECK_MAX_CHANCES;
+};
 
 // Extend Express Request interface to include 'user'
 declare global {
@@ -50,6 +61,39 @@ export const getEvaluationResults = async (
       return;
     }
 
+    const maxRecheckAttempts = getMaxRecheckChances();
+
+    const examIds = Array.from(
+      new Set(
+        evaluations
+          .map((ev) => ev.exam?._id?.toString())
+          .filter((examId): examId is string => Boolean(examId))
+      )
+    );
+
+    const recheckRequests = await RecheckRequest.find({
+      student: studentId,
+      exam: { $in: examIds },
+    })
+      .select("exam evaluator status attemptNumber")
+      .sort({ attemptNumber: 1, createdAt: 1 })
+      .lean();
+
+    const recheckMap = new Map<
+      string,
+      Array<{ status: "open" | "escalated" | "closed"; attemptNumber: number }>
+    >();
+
+    for (const request of recheckRequests) {
+      const key = `${request.exam.toString()}::${request.evaluator.toString()}`;
+      const existing = recheckMap.get(key) || [];
+      existing.push({
+        status: request.status,
+        attemptNumber: request.attemptNumber,
+      });
+      recheckMap.set(key, existing);
+    }
+
     const resultsMap: Record<string, any> = {};
 
     evaluations.forEach((ev) => {
@@ -61,23 +105,50 @@ export const getEvaluationResults = async (
           marksList: [],
           feedbackList: [],
           evaluators: [],
+          recheckMeta: [],
         };
       }
 
+      const evaluatorRaw = ev.evaluator as any;
+      const evaluatorId =
+        evaluatorRaw && typeof evaluatorRaw === "object" && "_id" in evaluatorRaw
+          ? String(evaluatorRaw._id)
+          : String(evaluatorRaw || "unknown");
+
+      const recheckKey = `${examKey}::${evaluatorId}`;
+      const requestsForEvaluation = recheckMap.get(recheckKey) || [];
+      const attemptsUsed = requestsForEvaluation.length;
+      const hasActiveRequest = requestsForEvaluation.some(
+        (request) => request.status === "open" || request.status === "escalated"
+      );
+      const latestRequest =
+        requestsForEvaluation.length > 0
+          ? requestsForEvaluation[requestsForEvaluation.length - 1]
+          : null;
+
       const evaluator =
-        typeof ev.evaluator === "object" && "name" in ev.evaluator
+        evaluatorRaw && typeof evaluatorRaw === "object" && "name" in evaluatorRaw
           ? {
-              _id: ev.evaluator._id.toString(),
-              name: (ev.evaluator as unknown as IUser).name,
+              _id: String(evaluatorRaw._id),
+              name: (evaluatorRaw as IUser).name,
             }
           : {
-              _id: ev.evaluator?.toString() || "unknown",
+              _id: String(evaluatorRaw || "unknown"),
               name: "Unknown",
             };
 
       resultsMap[examKey].marksList.push(ev.marks);
       resultsMap[examKey].feedbackList.push(ev.feedback);
       resultsMap[examKey].evaluators.push(evaluator);
+      resultsMap[examKey].recheckMeta.push({
+        attemptsUsed,
+        attemptsLeft: Math.max(0, maxRecheckAttempts - attemptsUsed),
+        maxAttempts: maxRecheckAttempts,
+        hasActiveRequest,
+        canRaiseRecheck: !hasActiveRequest && attemptsUsed < maxRecheckAttempts,
+        nextAttemptNumber: attemptsUsed + 1,
+        latestStatus: latestRequest?.status || null,
+      });
     });
 
     const results = Object.values(resultsMap).map((group: any) => {
@@ -107,6 +178,7 @@ export const getEvaluationResults = async (
         marks: group.marksList,
         feedback: group.feedbackList,
         evaluators: group.evaluators,
+        recheckMeta: group.recheckMeta,
       };
     });
 

@@ -384,9 +384,10 @@ const AdminDashboard = () => {
       setStartDate('');
       setEndDate('');
       fetchData(`http://localhost:${PORT}/api/admin/courses`, setCourses, 'Error refetching courses');
-    } catch (error) {
+    } catch (error: any) {
       console.error(error);
-      showToast('Failed to add course', 'error');
+      const backendMessage = error?.response?.data?.message || error?.response?.data?.error;
+      showToast(backendMessage || 'Failed to add course', 'error');
     }
   };
 
