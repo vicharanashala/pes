@@ -12,7 +12,12 @@ export const getStudentCourses = async (
   res: Response
 ): Promise<void> => {
   try {
-    const studentId = req.user.id; // assuming auth middleware sets req.user
+    const studentId = req.user?.id || req.user?._id;
+
+    if (!studentId) {
+      res.status(401).json({ message: "Unauthorized" });
+      return;
+    }
 
     const student = await User.findById(studentId).populate("enrolledCourses");
 
@@ -21,7 +26,34 @@ export const getStudentCourses = async (
       return;
     }
 
-    res.status(200).json({ courses: student.enrolledCourses });
+    // Primary source: explicit enrollment on user profile.
+    const enrolledCourses = Array.isArray(student.enrolledCourses)
+      ? student.enrolledCourses
+      : [];
+
+    if (enrolledCourses.length > 0) {
+      res.status(200).json({ courses: enrolledCourses });
+      return;
+    }
+
+    // Fallback for seeded or batch-assigned students where enrolledCourses isn't maintained.
+    const batches = await Batch.find({ students: studentId })
+      .populate("course", "name code startDate endDate")
+      .lean();
+
+    const uniqueCourses = new Map<string, any>();
+
+    for (const batch of batches) {
+      const course = batch.course as any;
+      if (course && course._id) {
+        const key = String(course._id);
+        if (!uniqueCourses.has(key)) {
+          uniqueCourses.set(key, course);
+        }
+      }
+    }
+
+    res.status(200).json({ courses: Array.from(uniqueCourses.values()) });
   } catch (error) {
     console.error("Error fetching student courses:", error);
     res.status(500).json({ message: "Server error" });
@@ -45,39 +77,62 @@ export const getStudentCoursesWithBatches = async (
       .populate("enrolledCourses")
       .lean();
 
-    if (!student || !Array.isArray(student.enrolledCourses)) {
-      res.status(404).json({ error: "Student not found or has no courses" });
+    if (!student) {
+      res.status(404).json({ error: "Student not found" });
       return;
     }
 
-    const courseData = await Promise.all(
-      student.enrolledCourses.map(async (course: any) => {
-        // Guard against non-populated course
-        if (
-          !course ||
-          typeof course !== "object" ||
-          !course._id ||
-          !course.name
-        ) {
-          return null;
-        }
+    const batchesForStudent = await Batch.find({ students: studentId })
+      .populate("course", "name code startDate endDate")
+      .select("name _id course")
+      .lean();
 
-        const batches = await Batch.find({
-          course: course._id,
-          students: studentId,
-        })
-          .select("name _id")
-          .lean();
+    const courseMap = new Map<
+      string,
+      { _id: any; name: string; batches: Array<{ _id: any; name: string }> }
+    >();
 
-        return {
+    for (const batch of batchesForStudent) {
+      const course = batch.course as any;
+      if (!course || !course._id || !course.name) {
+        continue;
+      }
+
+      const courseKey = String(course._id);
+      if (!courseMap.has(courseKey)) {
+        courseMap.set(courseKey, {
           _id: course._id,
           name: course.name,
-          batches,
-        };
-      })
-    );
+          batches: [],
+        });
+      }
 
-    res.json({ courses: courseData.filter(Boolean) });
+      courseMap.get(courseKey)?.batches.push({
+        _id: batch._id,
+        name: batch.name,
+      });
+    }
+
+    // Keep compatibility: if no batch mapping exists, fall back to enrolledCourses shape.
+    if (courseMap.size === 0 && Array.isArray(student.enrolledCourses)) {
+      const fallbackCourses = student.enrolledCourses
+        .map((course: any) => {
+          if (!course || !course._id || !course.name) {
+            return null;
+          }
+          return {
+            _id: course._id,
+            name: course.name,
+            batches: [],
+          };
+        })
+        .filter(Boolean);
+
+      res.json({ courses: fallbackCourses });
+      return;
+    }
+
+    res.json({ courses: Array.from(courseMap.values()) });
   } catch (err) {
     next(err);
   }

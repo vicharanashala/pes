@@ -8,6 +8,9 @@ export interface ITicket extends Document {
   message: string;
   status: "open" | "closed";
   escalatedToTeacher: boolean; //escalted tickets :false
+  recheckRequest?: Types.ObjectId;
+  recheckAttempt?: number;
+  recheckMaxAttempts?: number;
   createdAt: Date;
 }
 
@@ -19,6 +22,9 @@ const ticketSchema = new Schema<ITicket>({
   message: { type: String, required: true },
   status: { type: String, enum: ["open", "closed"], default: "open" },
   escalatedToTeacher: { type: Boolean, default: false },// escalated tickets
+  recheckRequest: { type: Schema.Types.ObjectId, ref: "RecheckRequest", required: false },
+  recheckAttempt: { type: Number, required: false },
+  recheckMaxAttempts: { type: Number, required: false },
   createdAt: { type: Date, default: Date.now },
 });
 

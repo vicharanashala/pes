@@ -60,6 +60,12 @@ export const verifyOtp = async (req: Request, res: Response): Promise<void> => {
 export const registerUser = async (req: Request, res: Response): Promise<void> => {
   try {
     const { name, email, password, role } = req.body;
+    const allowedRoles = ['student', 'teacher', 'admin'];
+
+    if (!allowedRoles.includes(role)) {
+      res.status(400).json({ error: 'Invalid role selected' });
+      return;
+    }
 
     const existing = await User.findOne({ email });
     if (existing) {

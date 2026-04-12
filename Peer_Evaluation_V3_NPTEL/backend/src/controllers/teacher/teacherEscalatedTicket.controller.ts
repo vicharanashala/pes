@@ -4,6 +4,8 @@ import { TeacherTicket } from '../../models/TeacherTicket.ts';
 import { Exam } from '../../models/Exam.ts';
 import { Batch } from '../../models/Batch.ts';
 import { Evaluation } from '../../models/Evaluation.ts';
+import { Ticket } from '../../models/Ticket.ts';
+import { RecheckRequest } from '../../models/RecheckRequest.ts';
 import catchAsync from '../../utils/catchAsync.ts';
 import { sendTicketResolvedEmail } from '../../utils/email.ts';
 
@@ -80,6 +82,17 @@ export const resolveTicket = catchAsync(async (req: Request, res: Response) => {
   ticket.resolvedAt = new Date();
   ticket.marksUpdated = marksUpdated ?? null;
   await ticket.save();
+
+  if (ticket.recheckRequest) {
+    await RecheckRequest.findByIdAndUpdate(ticket.recheckRequest, {
+      status: 'closed',
+    });
+
+    await Ticket.updateMany(
+      { recheckRequest: ticket.recheckRequest },
+      { status: 'closed', escalatedToTeacher: true }
+    );
+  }
 
   const student = ticket.student as any;
 
