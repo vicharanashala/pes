@@ -20,6 +20,9 @@ import { Parser } from 'json2csv';
 import PDFDocument from 'pdfkit';
 import QRCode from 'qrcode';
 import mongoose from 'mongoose';
+import { runAnomalyDetection } from '../utils/AnomalyDetectionRoutine.js';
+import { AnomalyRep } from '../models/AnomalyRep.js';
+
 
 export const getDashboardStats = async (req, res) => {
   try {
@@ -1352,5 +1355,28 @@ export const downloadIncentivesCSV = async (req, res) => {
 
   } catch (error) {
     res.status(500).json({ message: 'Failed to generate incentives CSV!' });
+  }
+};
+
+export const triggerAnomalyDetection = async (req, res) => {
+  try {
+    const { examId } = req.params;
+    const result = await runAnomalyDetection(examId);
+    res.status(200).json(result);
+  } catch (error) {
+    res.status(500).json({ message: error.message || 'Failed to run anomaly detection.' });
+  }
+};
+
+export const getAnomaliesForExam = async (req, res) => {
+  try {
+    const { examId } = req.params;
+    const anomalies = await AnomalyRep.find({ exam: examId })
+      .populate('student', 'name email')
+      .sort({ detectedAt: -1 });
+    
+    res.status(200).json(anomalies);
+  } catch (error) {
+    res.status(500).json({ message: 'Failed to fetch anomalies.' });
   }
 };

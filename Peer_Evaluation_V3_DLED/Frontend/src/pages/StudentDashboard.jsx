@@ -9,6 +9,7 @@ import EvaluationsTable from '../components/Student/EvaluationTable';
 import ResultsTable from '../components/Student/ResultsTable';
 import PeerResultOverlay from '../components/Student/PeerResultOverlay';
 import StudentExamHistoryOverlay from '../components/Student/StudentExamHistoryOverlay';
+import StudentTicketOverlay from '../components/Student/StudentTicketOverlay';
 import TAPanel from '../components/TA/TAPanel';
 import TAEvalOverlay from '../components/TA/TAEvalOverlay';
 import { containerStyle, sidebarStyle, mainStyle, contentStyle, sidebarToggleBtnStyle, buttonStyle, sectionHeading } from '../styles/Student/StudentDashboard.js'
@@ -52,6 +53,7 @@ export default function StudentDashboard() {
   const [loadingTickets, setLoadingTickets] = useState({});
   const fileInputRefs = useRef({});
   const [examHistoryOverlayOpen, setExamHistoryOverlayOpen] = useState(false);
+  const [isTicketOverlayOpen, setIsTicketOverlayOpen] = useState(false);
   const [completedExams, setCompletedExams] = useState([]);
   const navigate = useNavigate();
 
@@ -793,6 +795,7 @@ export default function StudentDashboard() {
             <button onClick={() => setActiveTab('exam')} style={buttonStyle(activeTab === 'exam')}>📋 Exams</button>
             <button onClick={() => setActiveTab('evaluation')} style={buttonStyle(activeTab === 'evaluation')}>📝 Evaluations</button>
             <button onClick={() => setActiveTab('result')} style={buttonStyle(activeTab === 'result')}>📊 Results</button>
+            <button onClick={() => setIsTicketOverlayOpen(true)} style={buttonStyle(false)}>🎫 My Tickets</button>
             {user.isTA && (
               <button onClick={() => setActiveTab('ta')} style={buttonStyle(activeTab === 'ta')}>🧑‍🏫 TA Panel</button>
             )}
@@ -1009,6 +1012,13 @@ export default function StudentDashboard() {
           examHistoryOverlayOpen={examHistoryOverlayOpen}
           examHistoryOverlayClose={() => setExamHistoryOverlayOpen(false)}
           completedExams={completedExams}
+        />
+      )}
+
+      {isTicketOverlayOpen && (
+        <StudentTicketOverlay
+          isOpen={isTicketOverlayOpen}
+          onClose={() => setIsTicketOverlayOpen(false)}
         />
       )}
     </div>
