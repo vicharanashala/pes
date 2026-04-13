@@ -17,6 +17,8 @@ import BulkUploadOverlay from '../components/Teacher/BulkUploadOverlay.jsx';
 import FlaggedEvaluationsOverlay from '../components/Teacher/FlaggedEvaluationsOverlay.jsx';
 import TeacherEditEvalOverlay from '../components/Teacher/TeacherEditEvalOverlay.jsx';
 import ResultsOverlay from '../components/Teacher/ResultsOverlay.jsx';
+import TeacherTicketOverlay from '../components/Teacher/TeacherTicketOverlay.jsx';
+import AnomalyOverlay from '../components/Teacher/AnomalyOverlay.jsx';
 
 export default function TeacherDashboard() {
   const [activeTab, setActiveTab] = useState('home');
@@ -45,6 +47,9 @@ export default function TeacherDashboard() {
   const [selectedEvaluation, setSelectedEvaluation] = useState(null);
   const [resultsOverlayOpen, setResultsOverlayOpen] = useState(false);
   const [selectedExamForResults, setSelectedExamForResults] = useState(null);
+  const [isTicketOverlayOpen, setIsTicketOverlayOpen] = useState(false);
+  const [isAnomalyOverlayOpen, setIsAnomalyOverlayOpen] = useState(false);
+  const [selectedExamForAnomaly, setSelectedExamForAnomaly] = useState(null);
   const { setRefreshApp } = useContext(AppContext);
 
   useEffect(() => {
@@ -726,6 +731,11 @@ export default function TeacherDashboard() {
     }
   };
 
+  const handleViewAnomalies = (exam) => {
+    setSelectedExamForAnomaly(exam);
+    setIsAnomalyOverlayOpen(true);
+  };
+
   return (
     <div
       className={`teacher-dashboard-bg${sidebarOpen ? ' sidebar-open' : ''}`}
@@ -806,6 +816,7 @@ export default function TeacherDashboard() {
             <button onClick={() => setActiveTab('role')} style={buttonStyle(activeTab === 'role')}>🧑‍💼 TA Manager</button>
             <button onClick={() => setActiveTab('course')} style={buttonStyle(activeTab === 'course')}>📚 Courses</button>
             <button onClick={() => setActiveTab('exam')} style={buttonStyle(activeTab === 'exam')}>📝 Exams</button>
+            <button onClick={() => setIsTicketOverlayOpen(true)} style={buttonStyle(false)}>🎫 Student Tickets</button>
             <button onClick={logout} style={{ marginTop: 'auto', ...buttonStyle(false) }}>🚪 Logout</button>
           </>
         )}
@@ -1257,6 +1268,7 @@ export default function TeacherDashboard() {
                 handleDeleteExam={handleDeleteExam}
                 handleViewEvaluations={handleViewEvaluations}
                 handleViewResults={handleViewResults}
+                handleViewAnomalies={handleViewAnomalies}
               />
             </div>
           )}
@@ -1334,6 +1346,22 @@ export default function TeacherDashboard() {
           selectedExamForResults={selectedExamForResults}
           resultsOverlayClose={() => setResultsOverlayOpen(false)}
           handleDownloadResults={handleDownloadResults}
+        />
+      )}
+
+      {isTicketOverlayOpen && (
+        <TeacherTicketOverlay
+          isOpen={isTicketOverlayOpen}
+          onClose={() => setIsTicketOverlayOpen(false)}
+        />
+      )}
+
+      {isAnomalyOverlayOpen && selectedExamForAnomaly && (
+        <AnomalyOverlay
+          isOpen={isAnomalyOverlayOpen}
+          onClose={() => setIsAnomalyOverlayOpen(false)}
+          examId={selectedExamForAnomaly._id}
+          examName={selectedExamForAnomaly.name}
         />
       )}
 

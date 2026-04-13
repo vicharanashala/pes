@@ -17,6 +17,7 @@ import {
   uploadExamDocument,
 } from "../controllers/studentController.js";
 import { protect } from "../middleware/authMiddleware.js";
+import { createTicket, getStudentTickets } from "../controllers/ticketController.js";
 import upload from "../utils/fileUpload.js";
 
 const router = express.Router();
@@ -41,5 +42,7 @@ router.get("/results-batches", protect, getResultsBatches);
 router.get("/result-batch-exams/:batchId", protect, getResultsBatchExams);
 router.get("/peer-result-evals/:examId", protect, getPeerResultsEvaluations);
 router.put("/raise-ticket/:evaluationId", protect, raiseTicket);
+router.post("/tickets", protect, createTicket);
+router.get("/tickets", protect, getStudentTickets);
 
 export default router;

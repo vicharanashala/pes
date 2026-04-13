@@ -1,9 +1,9 @@
 
 import React from 'react';
-import { FaEdit, FaDownload, FaUpload, FaPaperPlane, FaTrashAlt, FaCheck, FaEye, FaFlag, FaChartBar } from 'react-icons/fa';
+import { FaEdit, FaDownload, FaUpload, FaPaperPlane, FaTrashAlt, FaCheck, FaEye, FaFlag, FaChartBar, FaExclamationTriangle } from 'react-icons/fa';
 import '../../styles/Teacher/ExamList.css';
 
-const ExamList = ({ exams, handleEditClick, handleDownloadPDF, handleBulkUploadClick, handleSendEvaluation, handleFlagEvaluations, handleMarkAsDone, handleDeleteExam, handleViewEvaluations, handleViewResults }) => {
+const ExamList = ({ exams, handleEditClick, handleDownloadPDF, handleBulkUploadClick, handleSendEvaluation, handleFlagEvaluations, handleMarkAsDone, handleDeleteExam, handleViewEvaluations, handleViewResults, handleViewAnomalies }) => {
   return (
     <div className="exam-list-container">
       <h3 className="exam-list-title">Exams</h3>
@@ -143,6 +143,14 @@ const ExamList = ({ exams, handleEditClick, handleDownloadPDF, handleBulkUploadC
                             title="View Results"
                           >
                             <FaChartBar style={{ color: ' #8e44ad', fontSize: '1.2rem' }} />
+                          </button>
+                          <button
+                            onClick={() => handleViewAnomalies(exam)}
+                            className="exam-action-btn"
+                            style={{ border: ' #f50057 1px solid' }}
+                            title="Anomaly Detection"
+                          >
+                            <FaExclamationTriangle style={{ color: ' #f50057', fontSize: '1.2rem' }} />
                           </button>
                         </>
                       )}
