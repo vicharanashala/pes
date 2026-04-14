@@ -9,6 +9,7 @@ import TeacherDashboard from './pages/TeacherDashboard';
 import TADashboard from './pages/TADashboard'; 
 import OtpScreen from './pages/OtpScreen';
 import ResetPassword from './pages/ResetPassword';
+import AnomalyLab from './pages/AnomalyLab';
 
 export default function App() {
   return (
@@ -24,6 +25,7 @@ export default function App() {
         <Route path="/teacher" element={<TeacherDashboard />} /> 
         <Route path="/ta" element={<TADashboard />} />
         <Route path="/reset-password" element={<ResetPassword />} />
+        <Route path="/anomaly-lab" element={<AnomalyLab />} />
       </Routes>
     </Router>
   );

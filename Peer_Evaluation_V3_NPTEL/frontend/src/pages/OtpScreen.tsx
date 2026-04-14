@@ -8,7 +8,7 @@ const PORT = import.meta.env.VITE_BACKEND_PORT || 5000;
 export default function OtpScreen() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { name ,email, password, role} = location.state || {};
+  const { name ,email, password, role, generatedOtp } = location.state || {};
   const [otp, setOtp] = useState('');
   const [error, setError] = useState('');
   
@@ -68,6 +68,11 @@ export default function OtpScreen() {
         </button>
         <h2 className="text-3xl font-extrabold text-gray-800 mb-2">OTP Verification</h2>
         <p className="text-gray-500 mb-6">Enter the OTP sent to <strong>{email}</strong></p>
+        {generatedOtp && (
+          <p className="mb-4 rounded-lg bg-yellow-100 px-3 py-2 text-sm font-semibold text-yellow-800">
+            Testing OTP: {generatedOtp}
+          </p>
+        )}
         
         <input
           type="text"

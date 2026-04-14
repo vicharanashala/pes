@@ -8,41 +8,27 @@ const JWT_SECRET = process.env.JWT_SECRET || 'pes-secret';
 const OTP_STORE = new Map<string, string>();
 const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:5173';
 
-export const sendOtpEmail = async (req: Request, res: Response) : Promise<void> => {
+export const sendOtpEmail = async (req: Request, res: Response): Promise<void> => {
   const { email } = req.body;
-  if (!email)
-  { 
+
+  if (!email) {
     res.status(400).json({ message: 'Email is required' });
     return;
   }
 
+  // Generate OTP
   const otp = Math.floor(100000 + Math.random() * 900000).toString();
+
+  // Store OTP
   OTP_STORE.set(email, otp);
 
-  // Configure transporter
-  const transporter = nodemailer.createTransport({
-    service: 'gmail',
-    auth: {
-      user: process.env.MAIL_SENDER || "noreplypeerevaluationsystem@gmail.com",      
-      pass: process.env.MAIL_PASSWORD ||  "twmnfoksvgwfcegh"   
-    }
+  console.log("OTP for testing:", otp);
+
+  // Send OTP in response (for testing)
+  res.status(200).json({
+    message: 'OTP generated successfully (check console)',
+    otp
   });
-
-  // Email options
-  const mailOptions = {
-    from: `"OTP Verification" <noreplypeerevaluationsystem@gmail.com>`,
-    to: email,
-    subject: 'Your OTP Code',
-    html: `<h3>Your OTP is <span style="color:blue">${otp}</span></h3>`
-  };
-
-  try {
-    await transporter.sendMail(mailOptions);
-    res.status(200).json({ message: 'OTP sent successfully' });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: 'Failed to send OTP' });
-  }
 };
 
 export const verifyOtp = async (req: Request, res: Response): Promise<void> => {

@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-    FiMenu, FiLogOut, FiHome, FiBook, FiUsers, FiCheckCircle, FiUploadCloud, FiUser, FiSun, FiMoon,
+    FiMenu, FiLogOut, FiHome, FiBook, FiUsers, FiCheckCircle, FiUploadCloud, FiUser, FiSun, FiMoon, FiActivity,
 } from 'react-icons/fi';
 import { motion } from "framer-motion";
 import axios from 'axios';
@@ -112,8 +112,16 @@ const StudentDashboard = () => {
                             { key: 'peerEvaluation', icon: FiUsers, label: 'Peer Evaluation' },
                             { key: 'viewMarks', icon: FiCheckCircle, label: 'View Marks' },
                             { key: 'profile', icon: FiUser, label: 'Profile' },
+                            { key: 'anomalyLab', icon: FiActivity, label: 'Anomaly Lab' },
                         ].map(({ key, icon: Icon, label }) => (
-                            <li key={key} onClick={() => { setActiveMenu(key); setSelectedCourseId(null); }}
+                            <li key={key} onClick={() => { 
+                                if (key === 'anomalyLab') {
+                                    navigate('/anomaly-lab');
+                                    return;
+                                }
+                                setActiveMenu(key);
+                                setSelectedCourseId(null);
+                            }}
                                 className="cursor-pointer flex items-center px-4 py-2 rounded-lg transition-all duration-200"
                                 style={{ color: currentPalette['text-sidebar-dark'] }}>
                                 <Icon className={`${showSidebar ? 'mr-3 text-xl' : 'text-3xl'}`} />
