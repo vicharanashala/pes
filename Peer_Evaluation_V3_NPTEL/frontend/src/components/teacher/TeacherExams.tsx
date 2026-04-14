@@ -38,6 +38,7 @@ interface Exam {
   endTime: string;
   numQuestions: number;
   k: number;
+  maxMarks?: number[];
   // questions?: { q?: string; max?: number; questionText?: string; maxMarks?: number }[];
 }
 
@@ -56,10 +57,9 @@ export default function TeacherExams() {
   const [startTime, setStartTime] = useState("");
   const [endTime, setEndTime] = useState("");
   const [k, setK] = useState(1);
-  // Remove questions state, use numQuestions and questionPaperFile
+  // Remove questions state, use numQuestions and maxMarks
   const [numQuestions, setNumQuestions] = useState<number>(1);
   const [maxMarks, setMaxMarks] = useState<number[]>([0]);
-  const [questionPaperFile, setQuestionPaperFile] = useState<File | null>(null);
 
   // Loading states
   const [allLoading, setAllLoading] = useState(true);
@@ -135,7 +135,6 @@ export default function TeacherExams() {
     setK(1);
     setNumQuestions(1);
     setMaxMarks([0]);
-    setQuestionPaperFile(null);
   };
 
   // Toast for ALL actions
@@ -206,7 +205,6 @@ export default function TeacherExams() {
     setK(exam.k);
     setNumQuestions(exam.numQuestions || 1);
     setMaxMarks(exam.maxMarks || Array(exam.numQuestions).fill(0));
-    setQuestionPaperFile(null);
     setEditOpen(true);
   };
 
@@ -829,15 +827,6 @@ export default function TeacherExams() {
                     />
                   </div>
                 ))}
-              </div>
-              <div className="mt-2">
-                <label className="font-semibold text-purple-700">Upload Question Paper (PDF)</label>
-                  <input
-                    type="file"
-                    accept="application/pdf"
-                    className="w-full border-2 border-purple-400 px-4 py-2 rounded-xl"
-                    onChange={e => setQuestionPaperFile(e.target.files?.[0] || null)}
-                  />
               </div>
             </div>
             <div>

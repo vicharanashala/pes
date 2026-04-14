@@ -109,8 +109,9 @@ export default function Register() {
     try {
       setIsSubmitting(true);
       showMessage('Sending OTP...');
-      await axios.post(`http://localhost:${PORT}/api/auth/send`, { email });
-      navigate('/otp', { state: { email, password, role, name } });
+      const otpRes = await axios.post(`http://localhost:${PORT}/api/auth/send`, { email });
+      const generatedOtp = otpRes.data?.otp;
+      navigate('/otp', { state: { email, password, role, name, generatedOtp } });
     } catch (err: any) {
       showMessage(err?.response?.data?.message || 'Registration failed', 'error');
     } finally {

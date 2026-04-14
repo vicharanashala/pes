@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { FiMoon, FiSun } from 'react-icons/fi';
+import { FiMoon, FiSun, FiActivity } from 'react-icons/fi';
 
 const PORT = import.meta.env.VITE_BACKEND_PORT || 5000;
 
@@ -1065,7 +1065,20 @@ const AdminDashboard = () => {
                         </span>
                     </button>
                 </div>
-                <div className="relative">
+                <div className="flex items-center gap-3">
+                  <button
+                    onClick={() => navigate('/anomaly-lab')}
+                    className="flex items-center gap-2 rounded-full px-4 py-2 font-semibold transition active:scale-95"
+                    style={{
+                      backgroundColor: currentPalette['accent-lilac'],
+                      color: currentPalette['text-dark'],
+                      boxShadow: `0 4px 15px ${currentPalette['accent-lilac']}30`,
+                    }}
+                  >
+                    <FiActivity className="w-4 h-4" />
+                    Anomaly Lab
+                  </button>
+                  <div className="relative">
                     <button
                         onClick={() => setShowProfilePopup(!showProfilePopup)}
                         className="p-2 flex items-center justify-center rounded-full border-2 border-transparent hover:border-blue-300 transition active:scale-95 bg-white shadow"
@@ -1107,6 +1120,7 @@ const AdminDashboard = () => {
                         </div>
                     )}
                     </div>
+                  </div>
                 </div>
         </header>
 

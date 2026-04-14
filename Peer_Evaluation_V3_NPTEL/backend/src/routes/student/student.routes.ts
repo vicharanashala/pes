@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { Router, Request, Response, NextFunction } from "express";
 import multer from "multer";
 import { getStudentProfile } from "../../controllers/student/student.controller.ts";
 import {
@@ -28,6 +28,9 @@ import {
 } from "../../controllers/student/enrollment.controller.ts";
 import { getAnswerKeyPdf } from "../../controllers/student/answerKeyPdf.controller.ts";
 import { getQuestionPaperPdf } from "../../controllers/student/questionPaperPdf.controller.ts";
+import { resetEvaluationForTesting } from "../../controllers/student/resetEvaluationForTesting.controller.ts";
+import { syncEvaluationLengthForTesting } from "../../controllers/student/syncEvaluationLengthForTesting.controller.ts";
+import { getEvaluationStatus } from "../../controllers/student/getEvaluationStatus.controller.ts";
 const router = Router();
 const upload = multer();
 
@@ -46,7 +49,18 @@ router.post(
 );
 router.get("/submissions", authMiddleware, getSubmissions);
 router.post("/flag-evaluation", authMiddleware, flagEvaluation);
-router.post("/submit-peer-evaluation", authMiddleware, submitPeerEvaluation);
+router.post(
+  "/submit-peer-evaluation",
+  authMiddleware,
+  (req: Request, res: Response, next: NextFunction) => {
+    console.log("🔥 ROUTE HIT");
+    next();
+  },
+  submitPeerEvaluation
+);
+router.post("/dev/reset-evaluation", authMiddleware, resetEvaluationForTesting);
+router.post("/dev/sync-evaluation-length", authMiddleware, syncEvaluationLengthForTesting);
+router.get("/evaluation-status/:evaluationId", authMiddleware, getEvaluationStatus);
 router.get("/submission-pdf/:submissionId", authMiddleware, getSubmissionPdf);
 router.get(
   "/enrolled-courses-batches",
