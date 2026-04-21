@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { User } from '../models/User.js';
 import { Enrollment } from '../models/Enrollment.js';
 import { Examination } from '../models/Examination.js';
@@ -255,10 +256,21 @@ export const uploadExamDocument = async (req, res) => {
     const file = req.file;
     if (!file) return res.status(400).json({ message: 'No file found for Upload!' });
 
+  
     let uidMap = await UIDMap.findOne({ userId: studentId, examId });
+    
     if (!uidMap) {
-      uidMap = await UIDMap.create({ uniqueId: studentId, userId: studentId, examId });
+      
+      const randomSuffix = crypto.randomBytes(2).toString('hex').toUpperCase();
+      const generatedUniqueID = `PE-${randomSuffix}`;
+
+      uidMap = await UIDMap.create({ 
+        uniqueId: generatedUniqueID, 
+        userId: studentId, 
+        examId 
+      });
     }
+  -
 
     const existingDoc = await Document.findOne({
       uniqueId: uidMap.uniqueId,
@@ -277,7 +289,12 @@ export const uploadExamDocument = async (req, res) => {
       existingDoc.uploadedBy = studentId;
       existingDoc.uploadedOn = new Date();
       await existingDoc.save();
-      return res.status(200).json({ message: 'Existing document updated successfully!' });
+      
+    
+      return res.status(200).json({ 
+        message: 'Existing document updated successfully!', 
+        uniqueId: uidMap.uniqueId 
+      });
     }
     else if (existingDoc && existingDoc.uploadedBy.toString() !== studentId.toString()) {
       const uploadedByUser = await User.findById(existingDoc.uploadedBy);
@@ -303,12 +320,20 @@ export const uploadExamDocument = async (req, res) => {
         uploadedOn: new Date(),
       });
     }
-    res.status(200).json({ message: 'File uploaded successfully!' });
+
+
+    res.status(200).json({ 
+      message: 'File uploaded successfully!', 
+      uniqueId: uidMap.uniqueId 
+    });
+
   } catch (err) {
-    try {
-      fs.unlinkSync(req.file.path);
-    } catch (err) {
-      console.warn('Failed to delete new document file:', err);
+    if (req.file && req.file.path) {
+      try {
+        fs.unlinkSync(req.file.path);
+      } catch (err) {
+        console.warn('Failed to delete new document file:', err);
+      }
     }
     res.status(500).json({ message: 'Failed to upload document!' });
   }
