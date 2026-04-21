@@ -3,6 +3,8 @@ import { useState, useEffect } from 'react';
 import { FaEye, FaEyeSlash } from 'react-icons/fa';
 import { FiMoon, FiSun } from 'react-icons/fi';
 import axios from 'axios';
+import toast from 'react-hot-toast';
+import { motion } from 'framer-motion';
 
 const PORT = import.meta.env.VITE_BACKEND_PORT || 5000;
 
@@ -25,9 +27,7 @@ export default function Login() {
 
   const toggleDarkMode = () => setDarkMode(!darkMode);
 
-  const showMessage = (message: string) => {
-    alert(message); // Replace with modal or toast for better UX
-  };
+
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -53,12 +53,13 @@ export default function Login() {
       else navigate('/dashboard');
 
 
+      toast.success('Logged in successfully!');
       if (role === 'admin') navigate('/admin');
       else if (role === 'teacher') navigate('/teacher');
       else if (role === 'ta') navigate('/ta');
       else navigate('/dashboard');
-    } catch (err) {
-      showMessage('Login failed. Please check your credentials.');
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Login failed. Please check your credentials.');
       console.error(err);
     } finally {
       setLoading(false);
@@ -119,13 +120,15 @@ export default function Login() {
             </button>
           </div>
 
-          <button
+          <motion.button
+            whileHover={!loading ? { scale: 1.02 } : {}}
+            whileTap={!loading ? { scale: 0.98 } : {}}
             type="submit"
             disabled={loading}
-            className={`w-full bg-indigo-500 text-white py-3 rounded-lg hover:bg-indigo-600 transition shadow-md transform hover:scale-105 ${loading ? 'opacity-50 cursor-not-allowed' : ''}`}
+            className={`w-full bg-indigo-500 text-white py-3 rounded-lg hover:bg-indigo-600 transition shadow-md ${loading ? 'opacity-50 cursor-not-allowed' : ''}`}
           >
             {loading ? 'Logging in...' : 'Login'}
-          </button>
+          </motion.button>
         </form>
 
         <p className="mt-6 text-center text-sm text-gray-600 dark:text-gray-300">

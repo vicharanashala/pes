@@ -1,4 +1,5 @@
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { Toaster } from 'react-hot-toast';
 import Home from './pages/Home';
 import Login from './pages/Login';
 import Register from './pages/Register';
@@ -12,8 +13,10 @@ import ResetPassword from './pages/ResetPassword';
 
 export default function App() {
   return (
-    <Router>
-      <Routes>
+    <>
+      <Toaster position="top-right" toastOptions={{ duration: 4000, style: { background: '#333', color: '#fff' } }} />
+      <Router>
+        <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
@@ -26,5 +29,6 @@ export default function App() {
         <Route path="/reset-password" element={<ResetPassword />} />
       </Routes>
     </Router>
+    </>
   );
 }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
+import toast from "react-hot-toast";
 
 const PORT = import.meta.env.VITE_BACKEND_PORT || 5000;
 
@@ -102,7 +103,7 @@ const ViewMarks = ({ darkMode }: Props) => {
 
   const submitTicket = async (examId: string, evaluatorId: string, key: string) => {
     const message = ticketMessages[key];
-    if (!message.trim()) return alert("Please enter a concern message.");
+    if (!message.trim()) return toast.error("Please enter a concern message.");
     try {
       const token = localStorage.getItem("token");
       await axios.post(
@@ -116,11 +117,11 @@ const ViewMarks = ({ darkMode }: Props) => {
           headers: { Authorization: `Bearer ${token}` },
         }
       );
-      alert("Ticket submitted successfully.");
+      toast.success("Ticket submitted successfully.");
       toggleRaiseTicket(key);
     } catch (err) {
       console.error("Failed to raise ticket", err);
-      alert("Ticket submission failed.");
+      toast.error("Ticket submission failed.");
     }
   };
 

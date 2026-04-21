@@ -1,8 +1,10 @@
 // src/pages/ResetPassword.tsx
-import { useState, useEffect,type SetStateAction } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import axios from 'axios';
 import { FiMoon, FiSun } from 'react-icons/fi';
+import toast from 'react-hot-toast';
+import { motion } from 'framer-motion';
 
 const PORT = import.meta.env.VITE_BACKEND_PORT || 5000;
 
@@ -14,9 +16,6 @@ export default function ResetPassword() {
   const [darkMode, setDarkMode] = useState(false);
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [message, setMessage] = useState('');
-  const [messageType, setMessageType] = useState<'success' | 'error'>('success');
-  const [showMsg, setShowMsg] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
@@ -32,60 +31,12 @@ export default function ResetPassword() {
     document.documentElement.classList.toggle('dark');
   };
 
-  // DialogBox component
-  type DialogBoxProps = {
-    show: boolean;
-    message: string;
-    type?: 'success' | 'error';
-    children?: React.ReactNode;
-    onClose: () => void;
-  };
-  
-  const DialogBox = ({
-    show,
-    message,
-    type = 'success',
-    children,
-    onClose,
-  }: DialogBoxProps) => {
-    if (!show) return null;
-  
-    const icon =
-      type === 'success' ? (
-        <svg width={56} height={56} fill="none" viewBox="0 0 56 56">
-          <circle cx="28" cy="28" r="28" fill="#6ddf99" />
-          <path d="M18 30l7 7 13-13" stroke="#fff" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      ) : (
-        <svg width={56} height={56} viewBox="0 0 24 24" fill="none">
-          <circle cx="12" cy="12" r="12" fill="#f87171" />
-          <path d="M15 9l-6 6M9 9l6 6" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      );
-  
-    return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30">
-        <div className="bg-white rounded-2xl shadow-xl px-8 py-8 flex flex-col items-center min-w-[320px] relative animate-fadein">
-          <div className="mb-2">{icon}</div>
-          <div className={`text-lg font-semibold text-center mb-1 ${type === 'success' ? 'text-[#235d3a]' : 'text-red-600'}`}>{message}</div>
-          {children}
-          <button onClick={onClose} className="bg-purple-700 text-white px-4 py-2 rounded-3xl w-full mt-4">OK</button>
-        </div>
-      </div>
-    );
-  };
-  
-    const showMessage = (message: SetStateAction<string>, type: 'success' | 'error' = 'success') => {
-        setMessage(message);
-        setMessageType(type);
-        setShowMsg(true);
-        };
-  
+
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (password !== confirmPassword) {
-      showMessage('Passwords do not match', 'error');
+      toast.error('Passwords do not match');
       return;
     }
 
@@ -98,13 +49,13 @@ export default function ResetPassword() {
 
       //alert(res.data.message);
       
-      showMessage('Password reset successfully. You can now log in with your new password.', 'success');
+      toast.success('Password reset successfully. You can now log in with your new password.');
       setTimeout(() => {
         navigate('/login');
     }, 2000);
     } catch (err) {
       console.error(err);
-      showMessage('Reset failed. Link may have expired.', 'error');
+      toast.error('Reset failed. Link may have expired.');
     } finally {
       setIsSubmitting(false);
     }
@@ -112,7 +63,6 @@ export default function ResetPassword() {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-purple-100 to-pink-200">
-        <DialogBox show={showMsg} message={message} type={messageType} onClose={() => setShowMsg(false)} />
       <Link to="/" style={{
         position: 'absolute',
         top: 24,
@@ -152,18 +102,16 @@ export default function ResetPassword() {
             className="w-full px-5 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500"
             required
           />
-          {message && (
-            <p className={`text-sm ${messageType === 'success' ? 'text-green-600' : 'text-red-500'}`}>
-                {message}
-            </p>
-            )}
-          <button
+
+          <motion.button
+            whileHover={!isSubmitting ? { scale: 1.02 } : {}}
+            whileTap={!isSubmitting ? { scale: 0.98 } : {}}
             type="submit"
             disabled={isSubmitting}
-            className="w-full bg-purple-500 text-white py-3 rounded-lg hover:bg-purple-600 transition"
+            className={`w-full bg-purple-500 text-white py-3 rounded-lg hover:bg-purple-600 transition ${isSubmitting ? 'opacity-50 cursor-not-allowed' : ''}`}
           >
             {isSubmitting ? 'Updating...' : 'Update Password'}
-          </button>
+          </motion.button>
         </form>
       </div>
 

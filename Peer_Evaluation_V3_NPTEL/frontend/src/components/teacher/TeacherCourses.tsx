@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
+import toast from "react-hot-toast";
 import { FiDownload, FiUserPlus } from "react-icons/fi";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -65,7 +66,7 @@ const TeacherCourses = () => {
       const students = Array.isArray(data) ? data : data.students;
 
       if (!Array.isArray(students)) {
-        alert("Unexpected response from server.");
+        toast.error("Unexpected response from server.");
         return;
       }
 
@@ -89,7 +90,7 @@ const TeacherCourses = () => {
       URL.revokeObjectURL(url);
     } catch (error) {
       console.error("Download failed:", error);
-      alert("Could not download student list.");
+      toast.error("Could not download student list.");
     }
   };
 

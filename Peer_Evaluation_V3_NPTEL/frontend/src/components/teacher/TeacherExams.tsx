@@ -59,7 +59,7 @@ export default function TeacherExams() {
   // Remove questions state, use numQuestions and questionPaperFile
   const [numQuestions, setNumQuestions] = useState<number>(1);
   const [maxMarks, setMaxMarks] = useState<number[]>([0]);
-  const [questionPaperFile, setQuestionPaperFile] = useState<File | null>(null);
+  const [, setQuestionPaperFile] = useState<File | null>(null);
 
   // Loading states
   const [allLoading, setAllLoading] = useState(true);
@@ -205,7 +205,7 @@ export default function TeacherExams() {
     setEndTime(toInputDatetime(exam.endTime));
     setK(exam.k);
     setNumQuestions(exam.numQuestions || 1);
-    setMaxMarks(exam.maxMarks || Array(exam.numQuestions).fill(0));
+    setMaxMarks((exam as any).maxMarks || Array(exam.numQuestions).fill(0));
     setQuestionPaperFile(null);
     setEditOpen(true);
   };

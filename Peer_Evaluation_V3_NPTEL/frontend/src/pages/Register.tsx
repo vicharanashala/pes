@@ -3,55 +3,14 @@ import { useEffect, useState, type SetStateAction } from 'react';
 import { FaEye, FaEyeSlash } from 'react-icons/fa';
 import { FiMoon, FiSun } from 'react-icons/fi';
 import axios from 'axios';
+import toast from 'react-hot-toast';
+import { motion } from 'framer-motion';
 
 const PORT = import.meta.env.VITE_BACKEND_PORT || 5000;
 
 const currentPalette = {
   'accent-purple': '#7c3aed',
   'accent-lilac': '#c4b5fd'
-};
-
-// DialogBox component
-type DialogBoxProps = {
-  show: boolean;
-  message: string;
-  type?: 'success' | 'error';
-  children?: React.ReactNode;
-  onClose: () => void;
-};
-
-const DialogBox = ({
-  show,
-  message,
-  type = 'success',
-  children,
-  onClose,
-}: DialogBoxProps) => {
-  if (!show) return null;
-
-  const icon =
-    type === 'success' ? (
-      <svg width={56} height={56} fill="none" viewBox="0 0 56 56">
-        <circle cx="28" cy="28" r="28" fill="#6ddf99" />
-        <path d="M18 30l7 7 13-13" stroke="#fff" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    ) : (
-      <svg width={56} height={56} viewBox="0 0 24 24" fill="none">
-        <circle cx="12" cy="12" r="12" fill="#f87171" />
-        <path d="M15 9l-6 6M9 9l6 6" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    );
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30">
-      <div className="bg-white rounded-2xl shadow-xl px-8 py-8 flex flex-col items-center min-w-[320px] relative animate-fadein">
-        <div className="mb-2">{icon}</div>
-        <div className={`text-lg font-semibold text-center mb-1 ${type === 'success' ? 'text-[#235d3a]' : 'text-red-600'}`}>{message}</div>
-        {children}
-        <button onClick={onClose} className="bg-purple-700 text-white px-4 py-2 rounded-3xl w-full mt-4">OK</button>
-      </div>
-    </div>
-  );
 };
 
 export default function Register() {
@@ -65,9 +24,6 @@ export default function Register() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [showMsg, setShowMsg] = useState(false);
-  const [msgContent, setMsgContent] = useState('');
-  const [msgType, setMsgType] = useState<'success' | 'error'>('success');
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -96,23 +52,18 @@ export default function Register() {
     }
   };
 
-  const showMessage = (message: SetStateAction<string>, type: 'success' | 'error' = 'success') => {
-    setMsgContent(message);
-    setMsgType(type);
-    setShowMsg(true);
-  };
-
   const handleRegister = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (password !== confirmPassword) return showMessage('Passwords do not match', 'error');
+    if (password !== confirmPassword) return toast.error('Passwords do not match');
 
     try {
       setIsSubmitting(true);
-      showMessage('Sending OTP...');
+      toast.loading('Sending OTP...', { id: 'otp' });
       await axios.post(`http://localhost:${PORT}/api/auth/send`, { email });
+      toast.success('OTP sent successfully!', { id: 'otp' });
       navigate('/otp', { state: { email, password, role, name } });
     } catch (err: any) {
-      showMessage(err?.response?.data?.message || 'Registration failed', 'error');
+      toast.error(err?.response?.data?.message || 'Registration failed', { id: 'otp' });
     } finally {
       setIsSubmitting(false);
     }
@@ -120,7 +71,7 @@ export default function Register() {
 
   return (
     <div className={`relative min-h-screen flex items-center justify-center overflow-hidden transition-colors duration-500 font-[Poppins] ${darkMode ? 'dark bg-slate-900' : 'bg-gradient-to-br from-pink-100 to-purple-200'}`}>
-      <DialogBox show={showMsg} message={msgContent} type={msgType} onClose={() => setShowMsg(false)} />
+      {/* Decorative blobs */}
 
       {/* Decorative blobs */}
       <div className="absolute w-72 h-72 bg-pink-300 opacity-30 rounded-full mix-blend-multiply filter blur-2xl animate-blob -top-20 -left-20 dark:bg-pink-800"></div>
@@ -172,15 +123,17 @@ export default function Register() {
             {/*<option value="admin">Admin</option>*/}
           </select>
 
-          <button
+          <motion.button
+            whileHover={!isSubmitting ? { scale: 1.02 } : {}}
+            whileTap={!isSubmitting ? { scale: 0.98 } : {}}
             type="submit"
             disabled={isSubmitting}
-            className={`w-full !bg-purple-500 text-black py-3 rounded-lg hover:bg-purple-600 transition shadow-md transform hover:scale-105 ${
+            className={`w-full !bg-purple-500 text-black py-3 rounded-lg hover:bg-purple-600 transition shadow-md ${
               isSubmitting ? 'opacity-50 cursor-not-allowed' : ''
             }`}
           >
             {isSubmitting ? 'Sending...' : 'Register'}
-          </button>
+          </motion.button>
         </form>
 
         <p className="mt-6 text-center text-sm text-gray-600 dark:text-gray-300">

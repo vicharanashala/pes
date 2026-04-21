@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { FiMoon, FiSun } from 'react-icons/fi';
+import toast from 'react-hot-toast';
 
 const PORT = import.meta.env.VITE_BACKEND_PORT || 5000;
 
@@ -57,28 +58,6 @@ type Palette = typeof lightPalette;
 
 const getColors = (isDarkMode: boolean): Palette => isDarkMode ? darkPalette : lightPalette;
 
-const Toast = ({ message, type, onClose, currentPalette }: { 
-  message: string; 
-  type: 'success' | 'error'; 
-  onClose: () => void;
-  currentPalette: Palette;
-}) => {
-    const bgColor = type === 'success' ? currentPalette['accent-lilac'] : currentPalette['accent-pink'];
-    const textColor = 'white';
-
-    return (
-        <div
-            className="fixed bottom-8 left-1/2 -translate-x-1/2 p-4 rounded-lg shadow-xl flex items-center space-x-3 z-50 min-w-[250px] justify-between transition-all duration-300"
-            style={{ backgroundColor: bgColor, color: textColor }}
-        >
-            <span className="text-2xl">{type === 'success' ? '✅' : '❌'}</span>
-            <span className="text-lg font-medium flex-grow text-center">{message}</span>
-            <button onClick={onClose} className="p-1 rounded-full hover:bg-white/20 transition-colors duration-200">
-                <span className="text-xl">✖️</span>
-            </button>
-        </div>
-    );
-};
 
 const Modal = ({ 
   show, 
@@ -295,8 +274,6 @@ const AdminDashboard = () => {
   const [courseIdToDelete, setCourseIdToDelete] = useState('');
   const [roleEmail, setRoleEmail] = useState("");
   const [roleType, setRoleType] = useState(""); // Default to empty
-  const [toastMessage, setToastMessage] = useState('');
-  const [toastType, setToastType] = useState<'success' | 'error'>('success');
 
   const currentPalette = getColors(darkMode); // Get current palette based on dark mode state
 
@@ -312,9 +289,8 @@ const AdminDashboard = () => {
   }, [darkMode]);
 
   const showToast = (message: string, type: 'success' | 'error' = 'success') => {
-    setToastMessage(message);
-    setToastType(type);
-    setTimeout(() => setToastMessage(''), 3000);
+    if (type === 'success') toast.success(message);
+    else toast.error(message);
   };
 
   const ProfileSVG = () => (
@@ -952,14 +928,6 @@ const AdminDashboard = () => {
         </Modal>
         )}
 
-        {toastMessage && (
-        <Toast
-            message={toastMessage}
-            type={toastType}
-            onClose={() => setToastMessage('')}
-            currentPalette={currentPalette}
-        />
-        )}
 
       {/* Sidebar */}
         <aside 

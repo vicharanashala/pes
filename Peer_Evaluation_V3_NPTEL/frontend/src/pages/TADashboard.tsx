@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback, useMemo, type JSX } from "react";
+import toast from "react-hot-toast";
 import {
   FiMenu,
   FiLogOut,
@@ -410,7 +411,7 @@ const TADashboard = ({ onLogout }: { onLogout?: () => void }) => {
       );
 
       if (invalidMarks) {
-        alert("Please enter valid marks between 0 and 20 for all questions");
+        toast.error("Please enter valid marks between 0 and 20 for all questions");
         return;
       }
 

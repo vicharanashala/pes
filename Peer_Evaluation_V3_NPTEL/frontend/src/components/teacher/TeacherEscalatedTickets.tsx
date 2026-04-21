@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import axios from "axios";
+import toast from "react-hot-toast";
 
 interface Ticket {
   _id: string;
@@ -46,7 +47,7 @@ const TeacherEscalatedTickets = () => {
     const marksUpdated = marks[ticketId];
 
     if (!remark?.trim()) {
-      alert("Please enter a remark before resolving.");
+      toast.error("Please enter a remark before resolving.");
       return;
     }
 
