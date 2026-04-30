@@ -8,6 +8,7 @@ export interface IEvaluation extends Document {
   feedback: string;
   status: 'pending' | 'completed';
   flagged: boolean;
+  assignmentMeta?: Map<string, string>;
 }
 
 const evaluationSchema = new Schema<IEvaluation>({
@@ -18,6 +19,7 @@ const evaluationSchema = new Schema<IEvaluation>({
   feedback: { type: String },
   status: { type: String, enum: ['pending', 'completed'], default: 'pending' },
   flagged: { type: Boolean, default: false },
+  assignmentMeta: { type: Map, of: String, default: {} },
 });
 
 export const Evaluation = model<IEvaluation>('Evaluation', evaluationSchema);

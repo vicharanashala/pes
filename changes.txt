@@ -1,0 +1,60 @@
+Detailed Change Report
+
+Scope
+- This report covers the backend fixes and peer-evaluation assignment changes made during the session.
+
+1. Peer_Evaluation_V3_NPTEL/backend/src/config/db.ts
+- Function changed: connectDB()
+- What changed: the MongoDB URI is sanitized before calling mongoose.connect(). The app now replaces the problematic literal @2006 sequence with %402006 so the connection string can be parsed safely without changing your original secret value.
+- Why it changed: the backend was failing during startup because the URI was being interpreted incorrectly by the Mongo client.
+
+2. Peer_Evaluation_V3_NPTEL/backend/src/server.ts
+- Function / block changed: corsOptions
+- What changed: CORS was changed from a single hard-coded localhost origin to a callback-based origin check that accepts localhost dev origins dynamically.
+- Why it changed: the frontend was running from different local ports during debugging, and the backend needed to accept those local origins without opening CORS too broadly.
+
+3. Peer_Evaluation_V3_NPTEL/backend/src/utils/assignEvaluationsFlow.ts
+- Functions / types changed:
+  - AssignmentConstraintMode
+  - AssignmentFlowOptions
+  - AssignmentFlowResult
+  - CostFlowNetwork
+  - buildRelaxedAssignments()
+  - buildStrictAssignments()
+  - assignEvaluationsFlow()
+- What changed:
+  - Replaced the old boolean tuple return with a structured result object.
+  - Added strict and relaxed assignment modes.
+  - Added fallback metadata such as constraintMode, fallbackUsed, and reason.
+  - Added optional diversity and preference inputs for the relaxed path.
+  - Kept the helper deterministic by sorting student IDs before assignment generation.
+- Why it changed: the assignment engine needed to support a strict anti-mutual pass first, then a relaxed fallback when strict constraints could not be satisfied.
+
+4. Peer_Evaluation_V3_NPTEL/backend/src/controllers/teacher/peerEvaluation.controller.ts
+- Function changed: initiatePeerEvaluation()
+- What changed:
+  - The controller now calls the assignment helper in strict mode first.
+  - If strict assignment fails, it retries using the relaxed mode.
+  - It logs assignment metadata to the server console.
+  - It returns assignmentMeta in the API response.
+  - It emits a clearer success message depending on whether strict or relaxed assignment was used.
+- Why it changed: the controller had to consume the new structured assignment result and preserve a usable response even when strict anti-collusion constraints were impossible.
+
+5. Peer_Evaluation_V3_NPTEL/backend/src/models/Evaluation.ts
+- Interface changed: IEvaluation
+- Schema changed: evaluationSchema
+- What changed:
+  - Added an optional assignmentMeta field to the TypeScript interface.
+  - Added a Map field to the Mongo schema for storing assignment metadata.
+- Why it changed: the application now records assignment context so the generated evaluations can carry information about how they were assigned.
+
+6. docs/superpowers/plans/2026-04-28-constraint-aware-fair-assignment.md
+- File added: implementation plan document
+- What changed: a backend-first plan was written for the constraint-aware assignment work.
+- Why it changed: it documented the task breakdown before implementation.
+
+Verification Performed
+- Confirmed the backend assignment helper works in strict mode.
+- Confirmed the relaxed fallback path works with diversity-aware options.
+- Confirmed the edited backend files had no local syntax/type errors.
+- Confirmed the backend boots and reaches MongoDB connection successfully.
