@@ -65,6 +65,7 @@ async function main(){
   const { Submission } = await import('../src/models/Submission.ts');
   const { Evaluation } = await import('../src/models/Evaluation.ts');
   const assignModule = await import('../src/utils/assignEvaluationsFlow.ts');
+  const anomalyModule = await import('../src/utils/anomalyEngine.ts');
 
   // Cleanup test artifacts (only documents with our test emails)
   const testEmails = ['teacher@test.com','student1@test.com','student2@test.com','student3@test.com','student4@test.com'];
@@ -137,15 +138,56 @@ async function main(){
   out.details.assignments = assignments;
   out.details.meta = result.assignmentMeta || {};
 
-  // Insert Evaluation docs
+  // Insert Evaluation docs with sample marks to test anomaly detection
   let insertCount = 0;
   for(const [evaluator, evaluatees] of Object.entries(assignments)){
     for(const evalee of evaluatees){
-      // find numeric marks placeholder
-      await Evaluation.create({ exam: exam._id, evaluator, evaluatee: evalee, marks: [0], feedback: '', status: 'pending', flagged: false, assignmentMeta: result.assignmentMeta || {} });
+      // Create realistic marks for testing
+      const baseMarks = [75 + Math.random() * 20]; // Base 75-95 range
+      
+      await Evaluation.create({ 
+        exam: exam._id, 
+        evaluator, 
+        evaluatee: evalee, 
+        marks: baseMarks, 
+        feedback: 'Test evaluation', 
+        flagged: false, 
+        assignmentMeta: result.assignmentMeta || {},
+        anomalyScore: 0, // Will be recalculated
+        anomalyReasons: [],
+        severity: 'low'
+      });
       insertCount++;
     }
   }
+
+  // === NEW: Recalculate anomalies for the exam ===
+  console.log('\n=== Testing Anomaly Detection ===');
+  try {
+    await anomalyModule.recalculateExamAnomalies(exam._id);
+    console.log('✓ Anomalies recalculated successfully');
+  } catch (anomalyErr) {
+    console.error('✗ Error recalculating anomalies:', anomalyErr.message);
+    out.anomalyError = anomalyErr.message;
+  }
+
+  // Verify anomaly data exists after recalculation
+  const evalsWithAnomaly = await Evaluation.find({ exam: exam._id }).lean();
+  const anomalyStats = {
+    totalEvaluations: evalsWithAnomaly.length,
+    withAnomalyScore: evalsWithAnomaly.filter(e => e.anomalyScore > 0).length,
+    flagged: evalsWithAnomaly.filter(e => e.flagged).length,
+    severityDistribution: {
+      low: evalsWithAnomaly.filter(e => e.severity === 'low').length,
+      medium: evalsWithAnomaly.filter(e => e.severity === 'medium').length,
+      high: evalsWithAnomaly.filter(e => e.severity === 'high').length,
+    },
+    averageAnomalyScore: evalsWithAnomaly.length
+      ? (evalsWithAnomaly.reduce((sum, e) => sum + (e.anomalyScore || 0), 0) / evalsWithAnomaly.length).toFixed(3)
+      : '0.000',
+  };
+  out.summary.anomalyStats = anomalyStats;
+  console.log('\nAnomaly Statistics:', JSON.stringify(anomalyStats, null, 2));
 
   out.summary.ok = true;
   out.summary.insertedEvaluations = insertCount;

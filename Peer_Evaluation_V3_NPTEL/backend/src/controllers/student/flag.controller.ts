@@ -2,7 +2,11 @@ import { Request, Response, NextFunction } from 'express';
 import { Flag } from '../../models/Flag.ts';
 import { Evaluation } from '../../models/Evaluation.ts';
 
-export const flagEvaluation = async (
+/**
+ * DEPRECATED: Use flagEvaluation.controller.ts instead
+ * This is kept for backward compatibility only
+ */
+export const flagEvaluationLegacy = async (
   req: Request,
   res: Response,
   next: NextFunction
@@ -36,14 +40,26 @@ export const flagEvaluation = async (
     evaluation.flagged = true;
     await evaluation.save();
 
-    // Create flag document
+    // Create flag document with anomaly context
     await Flag.create({
       evaluation: evaluationId,
       flaggedBy: flaggedById,
       resolutionStatus: 'pending',
+      anomalyContext: {
+        anomalyScore: evaluation.anomalyScore || 0,
+        severity: evaluation.severity || 'low',
+        anomalyReasons: evaluation.anomalyReasons || [],
+        studentComment: 'No comment',
+      },
     });
 
-    res.status(201).json({ message: 'Evaluation flagged successfully' });
+    res.status(201).json({ 
+      message: 'Evaluation flagged successfully',
+      anomalyInfo: {
+        score: evaluation.anomalyScore,
+        severity: evaluation.severity,
+      }
+    });
   } catch (err) {
     console.error(err);
     next(err);

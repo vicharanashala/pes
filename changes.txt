@@ -1,60 +1,101 @@
-Detailed Change Report
+1. Assignment Engine Upgrade (assignEvaluationsFlow.ts)
 
-Scope
-- This report covers the backend fixes and peer-evaluation assignment changes made during the session.
+This is the core upgrade. The assignment system moved from a simplistic return structure to a constraint-aware, multi-mode engine.
 
-1. Peer_Evaluation_V3_NPTEL/backend/src/config/db.ts
-- Function changed: connectDB()
-- What changed: the MongoDB URI is sanitized before calling mongoose.connect(). The app now replaces the problematic literal @2006 sequence with %402006 so the connection string can be parsed safely without changing your original secret value.
-- Why it changed: the backend was failing during startup because the URI was being interpreted incorrectly by the Mongo client.
+Structural Changes
+Boolean/tuple → structured result object
+Introduced:
+AssignmentConstraintMode (strict vs relaxed)
+AssignmentFlowResult (rich metadata)
+AssignmentFlowOptions
+Algorithmic Enhancements
+1. Strict Mode
+Enforces:
+No self-evaluation
+No mutual evaluation (A ↔ B)
+Balanced distribution
+2. Relaxed Mode
+Triggered when strict constraints are unsatisfiable
+Allows controlled violations
+Supports:
+Diversity inputs
+Preference weighting
+3. Determinism
+Student IDs are sorted before assignment
 
-2. Peer_Evaluation_V3_NPTEL/backend/src/server.ts
-- Function / block changed: corsOptions
-- What changed: CORS was changed from a single hard-coded localhost origin to a callback-based origin check that accepts localhost dev origins dynamically.
-- Why it changed: the frontend was running from different local ports during debugging, and the backend needed to accept those local origins without opening CORS too broadly.
+This ensures:
 
-3. Peer_Evaluation_V3_NPTEL/backend/src/utils/assignEvaluationsFlow.ts
-- Functions / types changed:
-  - AssignmentConstraintMode
-  - AssignmentFlowOptions
-  - AssignmentFlowResult
-  - CostFlowNetwork
-  - buildRelaxedAssignments()
-  - buildStrictAssignments()
-  - assignEvaluationsFlow()
-- What changed:
-  - Replaced the old boolean tuple return with a structured result object.
-  - Added strict and relaxed assignment modes.
-  - Added fallback metadata such as constraintMode, fallbackUsed, and reason.
-  - Added optional diversity and preference inputs for the relaxed path.
-  - Kept the helper deterministic by sorting student IDs before assignment generation.
-- Why it changed: the assignment engine needed to support a strict anti-mutual pass first, then a relaxed fallback when strict constraints could not be satisfied.
+Same input → same output
+Debugging becomes reproducible
+4. Metadata Layer
 
-4. Peer_Evaluation_V3_NPTEL/backend/src/controllers/teacher/peerEvaluation.controller.ts
-- Function changed: initiatePeerEvaluation()
-- What changed:
-  - The controller now calls the assignment helper in strict mode first.
-  - If strict assignment fails, it retries using the relaxed mode.
-  - It logs assignment metadata to the server console.
-  - It returns assignmentMeta in the API response.
-  - It emits a clearer success message depending on whether strict or relaxed assignment was used.
-- Why it changed: the controller had to consume the new structured assignment result and preserve a usable response even when strict anti-collusion constraints were impossible.
+Each assignment now carries:
 
-5. Peer_Evaluation_V3_NPTEL/backend/src/models/Evaluation.ts
-- Interface changed: IEvaluation
-- Schema changed: evaluationSchema
-- What changed:
-  - Added an optional assignmentMeta field to the TypeScript interface.
-  - Added a Map field to the Mongo schema for storing assignment metadata.
-- Why it changed: the application now records assignment context so the generated evaluations can carry information about how they were assigned.
+constraintMode
+fallbackUsed
+reason
 
-6. docs/superpowers/plans/2026-04-28-constraint-aware-fair-assignment.md
-- File added: implementation plan document
-- What changed: a backend-first plan was written for the constraint-aware assignment work.
-- Why it changed: it documented the task breakdown before implementation.
+Why this matters:
+Previously, failure was binary (success/fail). Now it is explainable.
 
-Verification Performed
-- Confirmed the backend assignment helper works in strict mode.
-- Confirmed the relaxed fallback path works with diversity-aware options.
-- Confirmed the edited backend files had no local syntax/type errors.
-- Confirmed the backend boots and reaches MongoDB connection successfully.
+Impact on Evaluation Quality
+
+This change directly improves fairness and robustness:
+
+Anti-collusion enforcement
+Prevents mutual marking loops
+Graceful degradation
+System doesn’t fail when constraints are impossible
+Falls back intelligently
+Auditability
+You can explain why a specific assignment happened
+Extensibility
+Supports future features like:
+skill-based matching
+performance-based pairing
+
+
+2. Controller Adaptation (peerEvaluation.controller.ts)
+
+The controller now orchestrates the assignment process more intelligently.
+
+New Flow:
+Attempt strict assignment
+If it fails → retry relaxed mode
+Log metadata
+Return enriched response
+Response now includes:
+Assignment metadata
+Mode used (strict/relaxed)
+Clear success messaging
+
+Why this is important:
+Previously:
+Failure meant broken flow
+
+Now:
+System guarantees a usable result
+
+Impact:
+Improves API reliability
+Makes frontend behavior predictable
+Enables debugging through logs and metadata
+3. Evaluation Model Enhancement (Evaluation.ts)
+Added assignmentMeta field to both:
+
+TypeScript interface
+MongoDB schema
+
+Stored as a flexible Map.
+Purpose:
+Attach context to each evaluation record.
+
+Example metadata:
+Was this strict or relaxed?
+Was fallback used?
+Why was it needed?
+
+Impact:
+Enables post-analysis of fairness
+Supports audit trails
+Useful for debugging and research insights

@@ -38,13 +38,20 @@ export const flagEvaluation = async (
       return;
     }
 
-    // Create a new flag
+    // Create a new flag with anomaly context
     const flag = new Flag({
       evaluation: evaluationId,
       flaggedBy: studentId,
       reason,
       resolutionStatus: 'pending',
-    });
+      // === NEW: Include anomaly information in flag ===
+      anomalyContext: {
+        anomalyScore: evaluation.anomalyScore,
+        severity: evaluation.severity,
+        anomalyReasons: evaluation.anomalyReasons,
+        studentComment: reason,
+      }
+    } as any);
 
     await flag.save();
 
@@ -55,10 +62,10 @@ export const flagEvaluation = async (
     // Find all TAs to notify them
     const tas = await User.find({ role: 'ta' }).select('_id');
 
-    // Create notifications for all TAs
+    // Create notifications for all TAs with anomaly details
     const notifications = tas.map(ta => ({
       recipient: ta._id,
-      message: 'New evaluation flag requires your review',
+      message: `New evaluation flag (severity: ${evaluation.severity}) requires your review. Anomaly Score: ${evaluation.anomalyScore.toFixed(2)}`,
       relatedResource: {
         type: 'flag',
         id: flag._id
@@ -69,7 +76,12 @@ export const flagEvaluation = async (
 
     res.status(201).json({ 
       message: 'Evaluation flagged successfully',
-      flag: flag._id
+      flag: flag._id,
+      anomalyInfo: {
+        score: evaluation.anomalyScore,
+        severity: evaluation.severity,
+        reasons: evaluation.anomalyReasons,
+      }
     });
   } catch (err) {
     console.error(err);
