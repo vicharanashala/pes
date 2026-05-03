@@ -260,7 +260,7 @@ export const verifyEmail = async (req, res) => {
     });
 
   } catch (error) {
-    console.error(error);
+    console.error(error);   // Logs backend authentication/email errors 
     res.status(500).json({
       message: 'Email verification failed',
       error: error.message
