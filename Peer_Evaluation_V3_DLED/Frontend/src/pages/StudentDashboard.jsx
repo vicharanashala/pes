@@ -15,9 +15,12 @@ import { containerStyle, sidebarStyle, mainStyle, contentStyle, sidebarToggleBtn
 import { FaBook, FaClipboardList, FaLaptopCode } from 'react-icons/fa';
 import { showMessage } from '../utils/Message';
 
+
 export default function StudentDashboard() {
   const [activeTab, setActiveTab] = useState('home');
   const [user, setUser] = useState({ name: '', email: '', role: '', isTA: false });
+  const [editMode, setEditMode] = useState(false);
+  const [newName, setNewName] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [taBatchInfo, setTaBatchInfo] = useState(null);
   const [selectedTABatch, setSelectedTABatch] = useState('');
@@ -712,6 +715,47 @@ export default function StudentDashboard() {
 
   const handleSidebarToggle = () => setSidebarOpen(open => !open);
 
+  const handleProfileUpdate = async () => {
+  try {
+    const token = localStorage.getItem("token");
+
+    const response = await fetch(
+      "http://localhost:5000/api/auth/profile",
+      {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          name: newName,
+        }),
+      }
+    );
+
+    const data = await response.json();
+
+    console.log("Response:", data);
+    console.log("Status:", response.status);
+
+    if (response.ok) {
+      setUser({
+        ...user,
+        name: newName,
+      });
+
+      setEditMode(false);
+
+      showMessage(data.message, "success");
+    } else {
+      showMessage(data.message || "Update failed", "error");
+    }
+  } catch (error) {
+    console.log(error);
+    showMessage("Failed to update profile", "error");
+  }
+};
+
   return (
     <div
       className={`student-dashboard-bg${sidebarOpen ? ' sidebar-open' : ''}`}
@@ -859,7 +903,64 @@ export default function StudentDashboard() {
           {activeTab === 'profile' && (
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', color: '#2d3559', height: '100%' }}>
               <h2 style={{ ...sectionHeading, marginTop: 0, marginBottom: '2rem', textAlign: 'left' }}>Profile</h2>
-              <p style={{ fontSize: '1.2rem', margin: '0.5rem 0' }}><strong>Name:</strong> {user.name}</p>
+              <p style={{ fontSize: '1.2rem', margin: '0.5rem 0' }}>
+  <strong>Name:</strong>
+
+  {editMode ? (
+    <>
+      <input
+        type="text"
+        value={newName}
+        onChange={(e) => setNewName(e.target.value)}
+        style={{
+          marginLeft: "10px",
+          padding: "6px",
+          borderRadius: "6px",
+          border: "1px solid #ccc"
+        }}
+      />
+
+      <button
+        onClick={handleProfileUpdate}
+        style={{
+          marginLeft: "10px",
+          padding: "6px 12px",
+          border: "none",
+          borderRadius: "6px",
+          background: "#5c5470",
+          color: "#fff",
+          cursor: "pointer"
+        }}
+      >
+        Save
+      </button>
+    </>
+  ) : (
+    <>
+      <span style={{ marginLeft: "10px" }}>
+        {user.name}
+      </span>
+
+      <button
+        onClick={() => {
+          setEditMode(true);
+          setNewName(user.name);
+        }}
+        style={{
+          marginLeft: "10px",
+          padding: "6px 12px",
+          border: "none",
+          borderRadius: "6px",
+          background: "#4b3c70",
+          color: "#fff",
+          cursor: "pointer"
+        }}
+      >
+        Edit Profile
+      </button>
+    </>
+  )}
+</p>
               <p style={{ fontSize: '1.2rem', margin: '0.5rem 0' }}><strong>Email:</strong> {user.email}</p>
               <p style={{ fontSize: '1.2rem', margin: '0.5rem 0' }}>
                 <strong>Role:</strong> {user.role.charAt(0).toUpperCase() + user.role.slice(1)}
@@ -1013,4 +1114,5 @@ export default function StudentDashboard() {
       )}
     </div>
   );
+          
 }
