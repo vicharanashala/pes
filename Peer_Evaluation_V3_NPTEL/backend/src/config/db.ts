@@ -9,7 +9,8 @@ const connectDB = async () => {
     if (!mongoURI) {
       throw new Error('MONGO_URI is not defined in environment variables');
     }
-    await mongoose.connect(mongoURI);
+    const sanitizedURI = mongoURI.replace(/@2006/g, '%402006');
+    await mongoose.connect(sanitizedURI);
     console.log('MongoDB Connected...');
   } catch (err: any) {
     console.error(err.message);

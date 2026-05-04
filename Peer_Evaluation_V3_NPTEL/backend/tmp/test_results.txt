@@ -1,0 +1,55 @@
+{
+  "summary": {
+    "anomalyStats": {
+      "totalEvaluations": 4,
+      "withAnomalyScore": 0,
+      "flagged": 0,
+      "severityDistribution": {
+        "low": 4,
+        "medium": 0,
+        "high": 0
+      },
+      "averageAnomalyScore": "0.000"
+    },
+    "ok": true,
+    "insertedEvaluations": 4,
+    "perEvaluator": {
+      "69f774741cb5b0b6da18c8eb": 1,
+      "69f774741cb5b0b6da18c8ed": 1,
+      "69f774741cb5b0b6da18c8ef": 1,
+      "69f774741cb5b0b6da18c8f1": 1
+    },
+    "perEvaluatee": {
+      "69f774741cb5b0b6da18c8ed": 1,
+      "69f774741cb5b0b6da18c8eb": 1,
+      "69f774741cb5b0b6da18c8f1": 1,
+      "69f774741cb5b0b6da18c8ef": 1
+    }
+  },
+  "details": {
+    "assignments": {
+      "69f774741cb5b0b6da18c8eb": [
+        "69f774741cb5b0b6da18c8ed"
+      ],
+      "69f774741cb5b0b6da18c8ed": [
+        "69f774741cb5b0b6da18c8eb"
+      ],
+      "69f774741cb5b0b6da18c8ef": [
+        "69f774741cb5b0b6da18c8f1"
+      ],
+      "69f774741cb5b0b6da18c8f1": [
+        "69f774741cb5b0b6da18c8ef"
+      ]
+    },
+    "meta": {}
+  },
+  "score": 10,
+  "scoreExplanation": [
+    "2: seeding",
+    "1: exam creation",
+    "1: submissions created",
+    "3: evaluations inserted",
+    "2: no self evaluations",
+    "1: each student evaluated k times"
+  ]
+}

@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import { Evaluation } from '../../models/Evaluation.ts';
 import { Exam } from '../../models/Exam.ts';
 import { User } from '../../models/User.ts';
+import { recalculateExamAnomalies } from '../../utils/anomalyEngine.ts';
 
 export const submitEvaluation = async (
   req: Request,
@@ -48,15 +49,33 @@ export const submitEvaluation = async (
       marks,
       feedback,
       status: 'completed',
+      anomalyScore: 0,
+      anomalyReasons: [],
+      severity: 'low',
     });
 
     await evaluation.save();
+
+    // === NEW: Recalculate anomalies for the exam ===
+    try {
+      await recalculateExamAnomalies(exam._id);
+    } catch (anomalyError) {
+      console.error("Error recalculating anomalies:", anomalyError);
+      // Don't fail the request, just log the error
+    }
 
     await User.findByIdAndUpdate(evaluatorId, {
       $inc: { reputationScore: 1 },
     });
 
-    res.status(201).json({ message: 'Evaluation submitted successfully' });
+    res.status(201).json({ 
+      message: 'Evaluation submitted successfully',
+      anomalyInfo: {
+        anomalyScore: evaluation.anomalyScore,
+        severity: evaluation.severity,
+        reasons: evaluation.anomalyReasons,
+      }
+    });
   } catch (err) {
     console.error(err);
     next(err);

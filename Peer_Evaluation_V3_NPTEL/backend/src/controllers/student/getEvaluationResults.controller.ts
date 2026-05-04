@@ -61,6 +61,7 @@ export const getEvaluationResults = async (
           marksList: [],
           feedbackList: [],
           evaluators: [],
+          anomalyList: [], // === NEW: Track anomaly per evaluation ===
         };
       }
 
@@ -78,6 +79,13 @@ export const getEvaluationResults = async (
       resultsMap[examKey].marksList.push(ev.marks);
       resultsMap[examKey].feedbackList.push(ev.feedback);
       resultsMap[examKey].evaluators.push(evaluator);
+      // === NEW: Push anomaly data ===
+      resultsMap[examKey].anomalyList.push({
+        anomalyScore: ev.anomalyScore,
+        severity: ev.severity,
+        reasons: ev.anomalyReasons,
+        evaluatorId: ev.evaluator._id || ev.evaluator,
+      });
     });
 
     const results = Object.values(resultsMap).map((group: any) => {
@@ -107,6 +115,18 @@ export const getEvaluationResults = async (
         marks: group.marksList,
         feedback: group.feedbackList,
         evaluators: group.evaluators,
+        // === NEW: Include per-evaluator anomaly scores ===
+        anomalies: group.anomalyList,
+        // === NEW: Summary statistics ===
+        anomalySummary: {
+          flaggedCount: group.anomalyList.filter((a: any) => a.severity !== 'low').length,
+          highSeverityCount: group.anomalyList.filter((a: any) => a.severity === 'high').length,
+          mediumSeverityCount: group.anomalyList.filter((a: any) => a.severity === 'medium').length,
+          averageAnomalyScore: (
+            group.anomalyList.reduce((sum: number, a: any) => sum + a.anomalyScore, 0) /
+            group.anomalyList.length
+          ).toFixed(2),
+        },
       };
     });
 

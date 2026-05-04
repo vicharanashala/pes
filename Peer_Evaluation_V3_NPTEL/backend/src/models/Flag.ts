@@ -7,6 +7,12 @@ export interface IFlag extends Document {
   resolutionStatus: 'pending' | 'resolved' | 'escalated';
   reason?: string;
   escalationReason?: string;
+  anomalyContext?: {
+    anomalyScore: number;
+    severity: 'low' | 'medium' | 'high';
+    anomalyReasons: string[];
+    studentComment: string;
+  };
   createdAt: Date;
 }
 
@@ -21,6 +27,12 @@ const flagSchema = new Schema<IFlag>({
   },
   reason: { type: String },
   escalationReason: { type: String },
+  anomalyContext: {
+    anomalyScore: { type: Number, min: 0, max: 1 },
+    severity: { type: String, enum: ['low', 'medium', 'high'] },
+    anomalyReasons: [{ type: String }],
+    studentComment: { type: String },
+  },
   createdAt: { type: Date, default: Date.now }
 });
 

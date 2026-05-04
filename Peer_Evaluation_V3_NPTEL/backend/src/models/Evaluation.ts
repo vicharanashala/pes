@@ -8,6 +8,10 @@ export interface IEvaluation extends Document {
   feedback: string;
   status: 'pending' | 'completed';
   flagged: boolean;
+  assignmentMeta?: Map<string, string>;
+  anomalyScore: number;
+  anomalyReasons: string[];
+  severity: 'low' | 'medium' | 'high';
 }
 
 const evaluationSchema = new Schema<IEvaluation>({
@@ -18,6 +22,10 @@ const evaluationSchema = new Schema<IEvaluation>({
   feedback: { type: String },
   status: { type: String, enum: ['pending', 'completed'], default: 'pending' },
   flagged: { type: Boolean, default: false },
+  assignmentMeta: { type: Map, of: String, default: {} },
+  anomalyScore: { type: Number, default: 0, min: 0, max: 1 },
+  anomalyReasons: { type: [String], default: [] },
+  severity: { type: String, enum: ['low', 'medium', 'high'], default: 'low' },
 });
 
 export const Evaluation = model<IEvaluation>('Evaluation', evaluationSchema);

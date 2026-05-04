@@ -2,6 +2,7 @@ import { Response, NextFunction } from "express";
 import AuthenticatedRequest from "../../middlewares/authMiddleware.ts";
 import { Evaluation } from "../../models/Evaluation.ts";
 import { Exam } from "../../models/Exam.ts";
+import { recalculateExamAnomalies } from "../../utils/anomalyEngine.ts";
 
 export const submitPeerEvaluation = async (
   req: AuthenticatedRequest,
@@ -47,7 +48,22 @@ export const submitPeerEvaluation = async (
     evaluation.status = "completed";
     await evaluation.save();
 
-    res.json({ message: "Evaluation submitted" });
+    // === NEW: Recalculate anomalies for all evaluations in this exam ===
+    try {
+      await recalculateExamAnomalies(evaluation.exam);
+    } catch (anomalyError) {
+      console.error("Error recalculating anomalies:", anomalyError);
+      // Don't fail the request, just log the error
+    }
+
+    res.json({ 
+      message: "Evaluation submitted",
+      anomalyInfo: {
+        anomalyScore: evaluation.anomalyScore,
+        severity: evaluation.severity,
+        reasons: evaluation.anomalyReasons,
+      }
+    });
   } catch (err) {
     next(err);
   }

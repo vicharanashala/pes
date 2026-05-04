@@ -1,0 +1,101 @@
+1. Assignment Engine Upgrade (assignEvaluationsFlow.ts)
+
+This is the core upgrade. The assignment system moved from a simplistic return structure to a constraint-aware, multi-mode engine.
+
+Structural Changes
+Boolean/tuple → structured result object
+Introduced:
+AssignmentConstraintMode (strict vs relaxed)
+AssignmentFlowResult (rich metadata)
+AssignmentFlowOptions
+Algorithmic Enhancements
+1. Strict Mode
+Enforces:
+No self-evaluation
+No mutual evaluation (A ↔ B)
+Balanced distribution
+2. Relaxed Mode
+Triggered when strict constraints are unsatisfiable
+Allows controlled violations
+Supports:
+Diversity inputs
+Preference weighting
+3. Determinism
+Student IDs are sorted before assignment
+
+This ensures:
+
+Same input → same output
+Debugging becomes reproducible
+4. Metadata Layer
+
+Each assignment now carries:
+
+constraintMode
+fallbackUsed
+reason
+
+Why this matters:
+Previously, failure was binary (success/fail). Now it is explainable.
+
+Impact on Evaluation Quality
+
+This change directly improves fairness and robustness:
+
+Anti-collusion enforcement
+Prevents mutual marking loops
+Graceful degradation
+System doesn’t fail when constraints are impossible
+Falls back intelligently
+Auditability
+You can explain why a specific assignment happened
+Extensibility
+Supports future features like:
+skill-based matching
+performance-based pairing
+
+
+2. Controller Adaptation (peerEvaluation.controller.ts)
+
+The controller now orchestrates the assignment process more intelligently.
+
+New Flow:
+Attempt strict assignment
+If it fails → retry relaxed mode
+Log metadata
+Return enriched response
+Response now includes:
+Assignment metadata
+Mode used (strict/relaxed)
+Clear success messaging
+
+Why this is important:
+Previously:
+Failure meant broken flow
+
+Now:
+System guarantees a usable result
+
+Impact:
+Improves API reliability
+Makes frontend behavior predictable
+Enables debugging through logs and metadata
+3. Evaluation Model Enhancement (Evaluation.ts)
+Added assignmentMeta field to both:
+
+TypeScript interface
+MongoDB schema
+
+Stored as a flexible Map.
+Purpose:
+Attach context to each evaluation record.
+
+Example metadata:
+Was this strict or relaxed?
+Was fallback used?
+Why was it needed?
+
+Impact:
+Enables post-analysis of fairness
+Supports audit trails
+Useful for debugging and research insights

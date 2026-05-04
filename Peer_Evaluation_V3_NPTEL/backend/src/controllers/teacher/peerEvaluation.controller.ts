@@ -49,17 +49,38 @@ export const initiatePeerEvaluation = async (
       return;
     }
 
-    const [success, pairs] = assignEvaluationsFlow(submittedStudents, k);
-    if (!success) {
+    const strictAssignment = assignEvaluationsFlow(submittedStudents, k, "strict");
+    const assignment = strictAssignment.success
+      ? strictAssignment
+      : assignEvaluationsFlow(submittedStudents, k, "relaxed", {
+          maximizeDiversity: true,
+        });
+    const fallbackUsed = !strictAssignment.success;
+
+    console.info("Peer evaluation assignment attempt", {
+      examId: examId.toString(),
+      strictSuccess: strictAssignment.success,
+      finalMode: assignment.constraintMode,
+      fallbackUsed,
+      diversityEnabled: assignment.constraintMode === "relaxed",
+    });
+
+    if (!assignment.success) {
       res.status(400).json({
-        message: `Unable to assign ${k} evaluations per student. Possibly due to too few submissions.`,
+        message:
+          assignment.reason ??
+          `Unable to assign ${k} evaluations per student. Possibly due to too few submissions.`,
+        assignmentMeta: {
+          fallbackUsed,
+          constraintMode: assignment.constraintMode,
+        },
       });
       return;
     }
 
     await Evaluation.deleteMany({ exam: examId });
 
-    const evalsToInsert = pairs.map(([evaluator, evaluatee]) => ({
+    const evalsToInsert = assignment.pairs.map(([evaluator, evaluatee]) => ({
       exam: examId,
       evaluator,
       evaluatee,
@@ -82,15 +103,22 @@ export const initiatePeerEvaluation = async (
 
     // ✅ Receipt: evaluator → list of assigned evaluatees
     const receipt: Record<string, string[]> = {};
-    for (const [evaluator, evaluatee] of pairs) {
+    for (const [evaluator, evaluatee] of assignment.pairs) {
       if (!receipt[evaluator]) receipt[evaluator] = [];
       receipt[evaluator].push(evaluatee);
     }
 
     res.status(200).json({
-      message: "Peer evaluation initiated with guaranteed balanced assignments.",
+      message:
+        assignment.constraintMode === "strict"
+          ? "Peer evaluation initiated with anti-collusion assignments."
+          : "Peer evaluation initiated with relaxed fallback assignments.",
       totalEvaluations: evalsToInsert.length,
       receipt,
+      assignmentMeta: {
+        fallbackUsed,
+        constraintMode: assignment.constraintMode,
+      },
     });
     return;
   } catch (err) {
