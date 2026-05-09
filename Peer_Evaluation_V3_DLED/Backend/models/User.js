@@ -11,6 +11,10 @@ const userSchema = new mongoose.Schema(
       required: true,
       default: "student",
     },
+    phone: { 
+      type: String,
+      default: "",
+      },
     isTA: { type: Boolean, default: false },
     isVerified: {
       type: Boolean,
