@@ -15,7 +15,6 @@ import { containerStyle, sidebarStyle, mainStyle, contentStyle, sidebarToggleBtn
 import { FaBook, FaClipboardList, FaLaptopCode } from 'react-icons/fa';
 import { showMessage } from '../utils/Message';
 
-
 export default function StudentDashboard() {
   const [activeTab, setActiveTab] = useState('home');
   const [user, setUser] = useState({ name: '', email: '', role: '', isTA: false });
@@ -715,74 +714,87 @@ export default function StudentDashboard() {
 
   const handleSidebarToggle = () => setSidebarOpen(open => !open);
 
-  const handleProfileUpdate = async () => {
+const handleProfileUpdate = async () => {
   try {
     const token = localStorage.getItem("token");
+    
+    // Log for debugging
+    console.log("Sending to backend:", { name: formData.name, phone: formData.phone });
 
-    const response = await fetch(
-      "http://localhost:5000/api/auth/profile",
-      {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          name: newName,
-        }),
-      }
-    );
+    const response = await fetch("http://localhost:5000/api/auth/profile", {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        name: formData.name,
+        phone: formData.phone,
+      }),
+    });
 
     const data = await response.json();
-
-    console.log("Response:", data);
-    console.log("Status:", response.status);
+    console.log("Backend Response:", data);
 
     if (response.ok) {
-      setUser({
-        ...user,
-        name: newName,
-      });
+      // ✅ SUCCESS: Update local state so UI refreshes immediately
+      setUser((prevUser) => ({
+        ...prevUser,
+        name: data.name,   // Use data from backend response
+        phone: data.phone, // Use data from backend response
+      }));
 
       setEditMode(false);
+      
+      // Use your existing message helper if you prefer it over alert()
+      if (typeof showMessage === "function") {
+        showMessage("Profile updated successfully!", "success");
+      } else {
+        alert("Profile updated successfully!");
+      }
 
-      showMessage(data.message, "success");
     } else {
-      showMessage(data.message || "Update failed", "error");
+      // ❌ FAILURE: Show the error from the backend (like "Name cannot be empty")
+      const errorMsg = data.message || "Update failed";
+      if (typeof showMessage === "function") {
+        showMessage(errorMsg, "error");
+      } else {
+        alert(errorMsg);
+      }
     }
   } catch (error) {
-    console.log(error);
-    showMessage("Failed to update profile", "error");
+    console.error("Update Error:", error);
+    if (typeof showMessage === "function") {
+      showMessage("Failed to update profile", "error");
+    }
   }
 };
+    const [formData, setFormData] = useState({
+  name: user?.name || "",
+  phone: user?.phone || ""
+});
 
-  return (
+return (
     <div
       className={`student-dashboard-bg${sidebarOpen ? ' sidebar-open' : ''}`}
       style={{
         minHeight: '100vh',
-        width: '100vw',
+        width: '100%',
         background: 'linear-gradient(135deg, #ece9f7 0%, #c3cfe2 100%)',
         display: 'flex',
         flexDirection: 'row',
-        position: 'fixed',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
+        position: 'relative',
         boxSizing: 'border-box',
-        minWidth: '500px',
-        overflowX: 'auto',
-        overflowY: 'auto',
+        overflowX: 'hidden',
         scrollbarWidth: 'thin',
         scrollbarColor: ' #4b3c70 transparent',
       }}
     >
       {/* Profile Icon Dropdown Top Right */}
       <div style={{
-        position: 'fixed',
+        position: 'absolute',
         top: 24,
-        right: 36,
+        right: 'clamp(10px, 5%, 36px)',
         zIndex: 999,
         display: 'flex',
         alignItems: 'center',
@@ -794,12 +806,13 @@ export default function StudentDashboard() {
       <button
         className="sidebar-toggle-btn"
         style={{
-          position: 'absolute',
+          position: 'fixed',
           top: '1rem',
           left: '1rem',
-          zIndex: 999,
-          background: 'none',
+          zIndex: 1001,
+          background: '#4b3c70',
           border: 'none',
+          borderRadius: '4px',
           cursor: 'pointer',
           padding: '0.5rem',
           display: 'flex',
@@ -810,9 +823,9 @@ export default function StudentDashboard() {
         onClick={handleSidebarToggle}
         aria-label="Toggle sidebar"
       >
-        <span style={{ width: '30px', height: '3px', background: 'white', borderRadius: '2px' }}></span>
-        <span style={{ width: '30px', height: '3px', background: 'white', borderRadius: '2px' }}></span>
-        <span style={{ width: '30px', height: '3px', background: 'white', borderRadius: '2px' }}></span>
+        <span style={{ width: '25px', height: '3px', background: 'white', borderRadius: '2px' }}></span>
+        <span style={{ width: '25px', height: '3px', background: 'white', borderRadius: '2px' }}></span>
+        <span style={{ width: '25px', height: '3px', background: 'white', borderRadius: '2px' }}></span>
       </button>
 
       {/* Sidebar (collapsible) */}
@@ -820,18 +833,29 @@ export default function StudentDashboard() {
         className={`student-dashboard-sidebar${sidebarOpen ? ' open' : ' collapsed'}`}
         style={{
           ...sidebarStyle,
-          position: 'relative',
-          height: 'auto',
-          minHeight: '100vh',
-          zIndex: 1,
+          position: 'sticky',
+          top: 0,
+          height: '100vh',
+          zIndex: 1000,
           width: sidebarOpen ? '250px' : '60px',
+          minWidth: sidebarOpen ? '250px' : '60px',
           transition: 'width 0.3s ease',
+          display: 'flex',
+          flexDirection: 'column',
+          overflow: 'hidden'
         }}
-        onClick={() => setSidebarOpen(!sidebarOpen)}
       >
-        <h2 style={{ fontSize: sidebarOpen ? '1.6rem' : '0', fontWeight: 'bold', marginBottom: sidebarOpen ? '1rem' : '0', overflow: 'hidden', whiteSpace: 'nowrap' }}>Student Panel</h2>
+        <h2 style={{ 
+          fontSize: sidebarOpen ? '1.4rem' : '0', 
+          fontWeight: 'bold', 
+          margin: '20px 0',
+          textAlign: 'center',
+          overflow: 'hidden', 
+          whiteSpace: 'nowrap',
+          color: 'white' 
+        }}>Student Panel</h2>
         {sidebarOpen && (
-          <>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', padding: '0 10px' }}>
             <button onClick={() => setActiveTab('home')} style={buttonStyle(activeTab === 'home')}>🏠 Home</button>
             <button onClick={() => setActiveTab('course')} style={buttonStyle(activeTab === 'course')}>📚 Courses & Enrollment</button>
             <button onClick={() => setActiveTab('exam')} style={buttonStyle(activeTab === 'exam')}>📋 Exams</button>
@@ -840,8 +864,8 @@ export default function StudentDashboard() {
             {user.isTA && (
               <button onClick={() => setActiveTab('ta')} style={buttonStyle(activeTab === 'ta')}>🧑‍🏫 TA Panel</button>
             )}
-            <button onClick={logout} style={{ marginTop: 'auto', ...buttonStyle(false) }}>🚪 Logout</button>
-          </>
+            <button onClick={logout} style={{ marginTop: '20px', ...buttonStyle(false), background: '#ff4d4d' }}>🚪 Logout</button>
+          </div>
         )}
       </div>
 
@@ -850,140 +874,148 @@ export default function StudentDashboard() {
         className={`student-dashboard-main${sidebarOpen ? ' sidebar-open' : ''}`}
         style={{
           ...mainStyle,
+          flex: 1,
           marginLeft: 0,
-          alignItems: 'stretch',
-          justifyContent: 'center',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          width: '100%',
+          padding: '1rem',
+          minHeight: '100vh',
+          overflowY: 'auto', // FIXED: Enables vertical scrollbars for the whole page
         }}
       >
         <div className="student-dashboard-content" style={{
           ...contentStyle,
-          background: 'rgba(255,255,255,0.92)', // subtle card background
-          boxShadow: '0 8px 32px rgba(60,60,120,0.18)', // slightly stronger shadow
-          border: '1.5px solid #e3e6f0', // soft border for contrast
-          maxWidth: 'none',
+          background: 'rgba(255,255,255,0.92)',
+          boxShadow: '0 8px 32px rgba(60,60,120,0.18)',
+          border: '1.5px solid #e3e6f0',
           width: '100%',
-          height: '80vh',
-          minHeight: '500px',
-          margin: 'auto',
+          maxWidth: '1200px',
+          height: 'auto',
+          minHeight: '80vh',
+          margin: '60px auto 20px auto',
           display: 'block',
-          padding: '3rem 4rem',
-          minWidth: '950px',
-          overflowX: 'auto',
+          padding: 'clamp(1rem, 5vw, 3rem)',
+          boxSizing: 'border-box',
+          overflowX: 'auto', // FIXED: Enables horizontal scrollbars for overflow content
+          borderRadius: '15px',
           scrollbarWidth: 'thin',
           scrollbarColor: ' #4b3c70 transparent',
         }}>
           {activeTab === 'home' && (
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', height: '100%', color: '#3f3d56' }}>
-              <h2 style={{ ...sectionHeading, textAlign: 'center', marginBottom: '2rem' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '100%', color: '#3f3d56' }}>
+              <h2 style={{ ...sectionHeading, textAlign: 'center', marginBottom: '2rem', fontSize: 'clamp(1.2rem, 4vw, 2rem)' }}>
                 Welcome to the Student Dashboard
               </h2>
-              <div style={{ display: 'flex', justifyContent: 'space-around', width: '100%' }}>
+              <div style={{ display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: '20px', width: '100%' }}>
                 {/* Courses Enrolled Card */}
-                <div style={{ textAlign: 'center', padding: '1rem', borderRadius: '12px', background: 'linear-gradient(135deg, #667eea, #764ba2)', boxShadow: '0 4px 12px rgba(0,0,0,0.1)', width: '200px', color: '#fff' }}>
+                <div style={{ textAlign: 'center', padding: '1.5rem', borderRadius: '12px', background: 'linear-gradient(135deg, #667eea, #764ba2)', boxShadow: '0 4px 12px rgba(0,0,0,0.1)', width: '100%', maxWidth: '220px', color: '#fff' }}>
                   <FaBook size={40} style={{ marginBottom: '0.5rem' }} />
-                  <h3 style={{ fontSize: '1.5rem', fontWeight: 'bold', marginBottom: '0.5rem' }}>Courses Enrolled</h3>
-                  <p style={{ fontWeight: 'bold', fontSize: '1.2rem' }}> {dashboardStats.courses} </p>
+                  <h3 style={{ fontSize: '1.2rem', fontWeight: 'bold', marginBottom: '0.5rem' }}>Courses Enrolled</h3>
+                  <p style={{ fontWeight: 'bold', fontSize: '1.5rem' }}> {dashboardStats.courses} </p>
                 </div>
                 {/* Pending Evaluations Card */}
-                <div style={{ textAlign: 'center', padding: '1rem', borderRadius: '12px', background: 'linear-gradient(135deg, #32cd32, #125e12)', boxShadow: '0 4px 12px rgba(0,0,0,0.1)', width: '230px', color: '#fff' }}>
+                <div style={{ textAlign: 'center', padding: '1.5rem', borderRadius: '12px', background: 'linear-gradient(135deg, #32cd32, #125e12)', boxShadow: '0 4px 12px rgba(0,0,0,0.1)', width: '100%', maxWidth: '220px', color: '#fff' }}>
                   <FaClipboardList size={40} style={{ marginBottom: '0.5rem' }} />
-                  <h3 style={{ fontSize: '1.5rem', fontWeight: 'bold', marginBottom: '0.5rem' }}>Pending Evaluations</h3>
-                  <p style={{ fontWeight: 'bold', fontSize: '1.2rem' }}> {dashboardStats.pendingEvaluations} </p>
+                  <h3 style={{ fontSize: '1.2rem', fontWeight: 'bold', marginBottom: '0.5rem' }}>Pending Evaluations</h3>
+                  <p style={{ fontWeight: 'bold', fontSize: '1.5rem' }}> {dashboardStats.pendingEvaluations} </p>
                 </div>
                 {/* Active Exams Card */}
-                <div style={{ textAlign: 'center', padding: '1rem', borderRadius: '12px', background: 'linear-gradient(135deg, #43cea2, #185a9d)', boxShadow: '0 4px 12px rgba(0,0,0,0.1)', width: '200px', color: '#fff' }}>
+                <div style={{ textAlign: 'center', padding: '1.5rem', borderRadius: '12px', background: 'linear-gradient(135deg, #43cea2, #185a9d)', boxShadow: '0 4px 12px rgba(0,0,0,0.1)', width: '100%', maxWidth: '220px', color: '#fff' }}>
                   <FaLaptopCode size={40} style={{ marginBottom: '0.5rem' }} />
-                  <h3 style={{ fontSize: '1.5rem', fontWeight: 'bold', marginBottom: '0.5rem' }}>Active Exams</h3>
-                  <p style={{ fontWeight: 'bold', fontSize: '1.2rem' }}> {dashboardStats.activeExams} </p>
+                  <h3 style={{ fontSize: '1.2rem', fontWeight: 'bold', marginBottom: '0.5rem' }}>Active Exams</h3>
+                  <p style={{ fontWeight: 'bold', fontSize: '1.5rem' }}> {dashboardStats.activeExams} </p>
                 </div>
               </div>
             </div>
           )}
 
           {activeTab === 'profile' && (
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', color: '#2d3559', height: '100%' }}>
-              <h2 style={{ ...sectionHeading, marginTop: 0, marginBottom: '2rem', textAlign: 'left' }}>Profile</h2>
-              <p style={{ fontSize: '1.2rem', margin: '0.5rem 0' }}>
-  <strong>Name:</strong>
+            <div style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'flex-start', // FIXED: Ensures left alignment for all text/labels
+              color: '#2d3559',
+              width: '100%',
+              position: 'relative'
+            }}>
+              <h2 style={{ fontSize: '2rem', marginBottom: '2rem' }}>Profile</h2>
 
-  {editMode ? (
-    <>
-      <input
-        type="text"
-        value={newName}
-        onChange={(e) => setNewName(e.target.value)}
-        style={{
-          marginLeft: "10px",
-          padding: "6px",
-          borderRadius: "6px",
-          border: "1px solid #ccc"
-        }}
-      />
+              {!editMode && (
+                <>
+                  <div style={{ marginBottom: '1rem', fontSize: '1.1rem', textAlign: 'left' }}>
+                    <strong>Name:</strong> {user.name}
+                  </div>
+                  <div style={{ marginBottom: '1rem', fontSize: '1.1rem', textAlign: 'left' }}>
+                    <strong>Phone Number:</strong> {user.phone || "Not added"}
+                  </div>
+                  <div style={{ marginBottom: '1rem', fontSize: '1.1rem', textAlign: 'left', wordBreak: 'break-all' }}>
+                    <strong>Email:</strong> {user.email}
+                  </div>
+                  <div style={{ marginBottom: '2rem', fontSize: '1.1rem', textAlign: 'left' }}>
+                    <strong>Role:</strong> {user.role.charAt(0).toUpperCase() + user.role.slice(1)}
+                  </div>
+                  <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+                    <button
+                      onClick={() => {
+                        setEditMode(true);
+                        setFormData({ name: user.name, phone: user.phone || "" });
+                      }}
+                      style={{ padding: '8px 16px', background: '#4b3c70', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer' }}
+                    >
+                      Edit Profile
+                    </button>
+                    <button
+                      onClick={() => navigate('/change-password')}
+                      style={{ padding: '8px 16px', background: '#5c5470', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer' }}
+                    >
+                      Change Password
+                    </button>
+                  </div>
+                </>
+              )}
 
-      <button
-        onClick={handleProfileUpdate}
-        style={{
-          marginLeft: "10px",
-          padding: "6px 12px",
-          border: "none",
-          borderRadius: "6px",
-          background: "#5c5470",
-          color: "#fff",
-          cursor: "pointer"
-        }}
-      >
-        Save
-      </button>
-    </>
-  ) : (
-    <>
-      <span style={{ marginLeft: "10px" }}>
-        {user.name}
-      </span>
-
-      <button
-        onClick={() => {
-          setEditMode(true);
-          setNewName(user.name);
-        }}
-        style={{
-          marginLeft: "10px",
-          padding: "6px 12px",
-          border: "none",
-          borderRadius: "6px",
-          background: "#4b3c70",
-          color: "#fff",
-          cursor: "pointer"
-        }}
-      >
-        Edit Profile
-      </button>
-    </>
-  )}
-</p>
-              <p style={{ fontSize: '1.2rem', margin: '0.5rem 0' }}><strong>Email:</strong> {user.email}</p>
-              <p style={{ fontSize: '1.2rem', margin: '0.5rem 0' }}>
-                <strong>Role:</strong> {user.role.charAt(0).toUpperCase() + user.role.slice(1)}
-              </p>
-              <div style={{ marginTop: 'auto' }}>
-                <button
-                  onClick={() => navigate('/change-password')}
-                  style={{
-                    background: ' #5c5470',
-                    border: 'none',
-                    color: '#fff',
-                    fontWeight: 600,
-                    fontSize: '1rem',
-                    padding: '0.85rem 1.5rem',
-                    borderRadius: '8px',
-                    cursor: 'pointer',
-                    boxShadow: '0 2px 8px rgba(60,60,120,0.12)',
-                    transition: 'background 0.2s',
-                  }}
-                >
-                  Change Password
-                </button>
-              </div>
+              {editMode && (
+                <div style={{
+                  marginTop: '1rem',
+                  padding: '20px',
+                  background: '#f8f9fc',
+                  borderRadius: '10px',
+                  boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
+                  width: '100%',
+                  maxWidth: '320px'
+                }}>
+                  <div style={{ marginBottom: '12px' }}>
+                    <label style={{ fontSize: '0.9rem', fontWeight: '600', display: 'block', textAlign: 'left' }}>Name</label>
+                    <input
+                      type="text"
+                      value={formData.name}
+                      onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                      style={{ width: '100%', padding: '8px', marginTop: '4px', borderRadius: '6px', border: '1px solid #ccc', boxSizing: 'border-box' }}
+                    />
+                  </div>
+                  <div style={{ marginBottom: '16px' }}>
+                    <label style={{ fontSize: '0.9rem', fontWeight: '600', display: 'block', textAlign: 'left' }}>Phone Number</label>
+                    <input
+                      type="text"
+                      value={formData.phone}
+                      maxLength={10}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        if (!/^\d*$/.test(value)) return;
+                        setFormData({ ...formData, phone: value });
+                      }}
+                      placeholder="Enter 10-digit number"
+                      style={{ width: '100%', padding: '8px', marginTop: '4px', borderRadius: '6px', border: '1px solid #ccc', boxSizing: 'border-box' }}
+                    />
+                  </div>
+                  <div style={{ display: 'flex', gap: '10px' }}>
+                    <button onClick={handleProfileUpdate} style={{ flex: 1, padding: '8px', background: '#4b3c70', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer' }}>Save</button>
+                    <button onClick={() => setEditMode(false)} style={{ flex: 1, padding: '8px', background: '#ccc', border: 'none', borderRadius: '6px', cursor: 'pointer' }}>Cancel</button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -992,18 +1024,8 @@ export default function StudentDashboard() {
               <h2 style={{ ...sectionHeading, marginTop: 0, marginBottom: '2rem', textAlign: 'center', color: ' #4b3c70', width: '100%' }}>
                 Courses & Enrollment
               </h2>
-
-              <div style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                gap: '1rem',
-                justifyContent: 'center',
-                width: '100%'
-              }}>
-                {/* Enrolled Courses Section */}
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', justifyContent: 'center', width: '100%' }}>
                 <EnrolledCoursesSection enrolledCourses={enrolledCourses} />
-
-                {/* Enrollment Request Section */}
                 <EnrollmentRequestSection
                   availableCourses={availableCourses}
                   selectedCourse={selectedCourse}
@@ -1035,30 +1057,34 @@ export default function StudentDashboard() {
           {activeTab === 'evaluation' && (
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', color: '#2d3559', width: '100%' }}>
               <h2 style={{ ...sectionHeading, marginTop: 0, marginBottom: '2rem', color: '#3f3d56' }}>Evaluations</h2>
-              <EvaluationsTable
-                evaluations={evaluations}
-                evaluationExams={evaluationExams}
-                selectedExam={selectedExam}
-                setSelectedExam={setSelectedExam}
-                isOverlayOpen={isOverlayOpen}
-                selectedEvaluation={selectedEvaluation}
-                handleEvaluateClick={handleEvaluateClick}
-                closeEvalOverlay={closeEvalOverlay}
-                handleEvaluationSubmit={handleEvaluationSubmit}
-              />
+              <div style={{ width: '100%', overflowX: 'auto' }}>
+                <EvaluationsTable
+                  evaluations={evaluations}
+                  evaluationExams={evaluationExams}
+                  selectedExam={selectedExam}
+                  setSelectedExam={setSelectedExam}
+                  isOverlayOpen={isOverlayOpen}
+                  selectedEvaluation={selectedEvaluation}
+                  handleEvaluateClick={handleEvaluateClick}
+                  closeEvalOverlay={closeEvalOverlay}
+                  handleEvaluationSubmit={handleEvaluationSubmit}
+                />
+              </div>
             </div>
           )}
 
           {activeTab === 'result' && (
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', color: '#2d3559', width: '100%' }}>
               <h2 style={{ ...sectionHeading, marginTop: 0, marginBottom: '2rem', color: '#3f3d56' }}>Results</h2>
-              <ResultsTable
-                resultBatches={resultsBatches}
-                selectedResultBatch={selectedResultsBatch}
-                setSelectedResultBatch={setSelectedResultsBatch}
-                resultExams={resultExams}
-                handleViewPeerResults={handleViewPeerResults}
-              />
+              <div style={{ width: '100%', overflowX: 'auto' }}>
+                <ResultsTable
+                  resultBatches={resultsBatches}
+                  selectedResultBatch={selectedResultsBatch}
+                  setSelectedResultBatch={setSelectedResultBatch}
+                  resultExams={resultExams}
+                  handleViewPeerResults={handleViewPeerResults}
+                />
+              </div>
             </div>
           )}
 
@@ -1083,9 +1109,10 @@ export default function StudentDashboard() {
               TADelEval={TADelEval}
             />
           )}
-
         </div>
       </main>
+
+      {/* Overlays */}
       {showTAEvalOverlay && (
         <TAEvalOverlay
           isTAOverlayOpen={showTAEvalOverlay}
@@ -1114,5 +1141,4 @@ export default function StudentDashboard() {
       )}
     </div>
   );
-          
 }

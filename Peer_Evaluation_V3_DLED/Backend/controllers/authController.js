@@ -25,7 +25,6 @@ const validatePassword = (password) => {
   const hasLowercase = /[a-z]/.test(password);
   const hasNumber = /\d/.test(password);
   const hasSpecialChar = /[!@#$%^&*(),.?":{}|<>]/.test(password);
-
   const errors = [];
   
   if (password.length < minLength) {
@@ -486,6 +485,7 @@ export const getProfile = async (req, res) => {
     name: req.user.name,
     email: req.user.email,
     role: req.user.role,
+    phone : req.user.phone,
     isTA: req.user.isTA
   });
 };
@@ -656,29 +656,49 @@ export const changePassword = async (req, res) => {
 };
 export const updateProfile = async (req, res) => {
   try {
+    if (!req.user || !req.user._id) {
+      return res.status(401).json({ message: "Unauthorized" });
+    }
+
+    const { name, phone } = req.body;
     const user = await User.findById(req.user._id);
 
     if (!user) {
-      return res.status(404).json({
-        message: "User not found"
-      });
+      return res.status(404).json({ message: "User not found" });
     }
 
-    user.name = req.body.name || user.name;
+    // ✅ Name validation
+    if (name !== undefined) {
+      if (typeof name !== "string" || !name.trim()) {
+        return res.status(400).json({ message: "Name cannot be empty" });
+      }
+      user.name = name.trim();
+    }
+
+    // ✅ Phone validation: Only validate if it's not empty
+    if (phone) {
+      if (!/^\d{10}$/.test(phone)) {
+        return res.status(400).json({ message: "Phone number must be exactly 10 digits" });
+      }
+      user.phone = phone;
+    } else if (phone === "") {
+      user.phone = ""; // Allow clearing the phone number
+    }
 
     const updatedUser = await user.save();
 
+    // Send back the full updated object
     res.status(200).json({
       message: "Profile updated successfully",
       _id: updatedUser._id,
       name: updatedUser.name,
       email: updatedUser.email,
-      role: updatedUser.role
+      role: updatedUser.role,
+      phone: updatedUser.phone || ""
     });
 
   } catch (error) {
-    res.status(500).json({
-      message: error.message
-    });
+    console.log("UPDATE PROFILE ERROR:", error);
+    res.status(500).json({ message: error.message });
   }
 };
