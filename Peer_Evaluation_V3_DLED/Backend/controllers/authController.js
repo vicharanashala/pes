@@ -260,6 +260,7 @@ export const verifyEmail = async (req, res) => {
     });
 
   } catch (error) {
+    console.error(error);   // Logs backend authentication/email errors 
     res.status(500).json({
       message: 'Email verification failed',
       error: error.message
@@ -591,7 +592,7 @@ export const forgotPassword = async (req, res) => {
     const transporter = nodemailer.createTransport({
       service: 'Gmail',
       auth: {
-        user: process.env.EMAIL_USER,
+        user: process.env.EMAIL_USER ,
         pass: process.env.EMAIL_PASS,
       },
     });
