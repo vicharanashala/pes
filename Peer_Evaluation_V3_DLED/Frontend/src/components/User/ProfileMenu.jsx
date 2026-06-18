@@ -1,13 +1,17 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { FaUserCircle } from "react-icons/fa";
 
 function ProfileMenu({ user, onLogout, onProfile }) {
   const [open, setOpen] = useState(false);
+  const menuRef = useRef(null);
+
   const handleMenu = () => setOpen(o => !o);
+  
   const handleProfile = () => {
     setOpen(false);
     onProfile();
   };
+  
   const handleLogout = () => {
     setOpen(false);
     onLogout();
@@ -15,7 +19,7 @@ function ProfileMenu({ user, onLogout, onProfile }) {
 
   useEffect(() => {
     const handleClickOutside = (event) => {
-      if (open && !event.target.closest('.profile-menu-container')) {
+      if (open && menuRef.current && !menuRef.current.contains(event.target)) {
         setOpen(false);
       }
     };
@@ -28,7 +32,7 @@ function ProfileMenu({ user, onLogout, onProfile }) {
   }, [open]);
 
   return (
-    <div style={{ position: 'relative' }}>
+    <div ref={menuRef} style={{ position: 'relative' }}>
       <button
         onClick={handleMenu}
         style={{
@@ -43,6 +47,7 @@ function ProfileMenu({ user, onLogout, onProfile }) {
       >
         <FaUserCircle size={38} color=" #4a4e69" />
       </button>
+      
       {open && (
         <div style={{
           position: 'absolute',
@@ -55,7 +60,7 @@ function ProfileMenu({ user, onLogout, onProfile }) {
           padding: '0.5rem 0',
           zIndex: 100,
           border: '1px solid #e3e6f0',
-        }} className="profile-menu-container">
+        }}>
           <div style={{ padding: '0.75rem 1.25rem', color: '#3f3d56', fontWeight: 600, borderBottom: '1px solid #f0f0f0' }}>
             {user.name || 'User'}
           </div>
