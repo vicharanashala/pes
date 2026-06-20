@@ -54,6 +54,8 @@ export default function StudentDashboard() {
   const [examHistoryOverlayOpen, setExamHistoryOverlayOpen] = useState(false);
   const [completedExams, setCompletedExams] = useState([]);
   const navigate = useNavigate();
+  const sidebarRef = useRef(null);
+  const toggleBtnRef = useRef(null);
 
   useEffect(() => {
     document.body.style.background = '';
@@ -64,6 +66,26 @@ export default function StudentDashboard() {
       document.body.style.minHeight = '';
     };
   }, []);
+
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (
+        sidebarOpen &&
+        sidebarRef.current &&
+        !sidebarRef.current.contains(event.target) &&
+        toggleBtnRef.current &&
+        !toggleBtnRef.current.contains(event.target)
+      ) {
+        setSidebarOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [sidebarOpen]);
 
   useEffect(() => {
     const token = localStorage.getItem('token');
@@ -748,11 +770,12 @@ export default function StudentDashboard() {
 
       {/* Sidebar Toggle Button */}
       <button
+      ref={toggleBtnRef}
         className="sidebar-toggle-btn"
         style={{
           position: 'absolute',
-          top: '1rem',
-          left: '1rem',
+          top: '2rem',
+          width: '60px',
           zIndex: 999,
           background: 'none',
           border: 'none',
@@ -773,6 +796,7 @@ export default function StudentDashboard() {
 
       {/* Sidebar (collapsible) */}
       <div
+      ref={sidebarRef}
         className={`student-dashboard-sidebar${sidebarOpen ? ' open' : ' collapsed'}`}
         style={{
           ...sidebarStyle,
@@ -782,21 +806,22 @@ export default function StudentDashboard() {
           zIndex: 1,
           width: sidebarOpen ? '250px' : '60px',
           transition: 'width 0.3s ease',
+          overflowX: 'hidden',
+          whiteSpace: 'nowrap',
         }}
-        onClick={() => setSidebarOpen(!sidebarOpen)}
       >
-        <h2 style={{ fontSize: sidebarOpen ? '1.6rem' : '0', fontWeight: 'bold', marginBottom: sidebarOpen ? '1rem' : '0', overflow: 'hidden', whiteSpace: 'nowrap' }}>Student Panel</h2>
+        <h2 style={{ fontSize: sidebarOpen ? '1.6rem' : '0', fontWeight: 'bold', marginTop: sidebarOpen ? '5rem' : '0', marginBottom: sidebarOpen ? '1rem' : '0', overflow: 'hidden', whiteSpace: 'nowrap', textAlign: 'left' }}>Student Panel</h2>
         {sidebarOpen && (
           <>
-            <button onClick={() => setActiveTab('home')} style={buttonStyle(activeTab === 'home')}>🏠 Home</button>
-            <button onClick={() => setActiveTab('course')} style={buttonStyle(activeTab === 'course')}>📚 Courses & Enrollment</button>
-            <button onClick={() => setActiveTab('exam')} style={buttonStyle(activeTab === 'exam')}>📋 Exams</button>
-            <button onClick={() => setActiveTab('evaluation')} style={buttonStyle(activeTab === 'evaluation')}>📝 Evaluations</button>
-            <button onClick={() => setActiveTab('result')} style={buttonStyle(activeTab === 'result')}>📊 Results</button>
+            <button className="sidebar-nav-btn" onClick={() => setActiveTab('home')} style={buttonStyle(activeTab === 'home')}>🏠 Home</button>
+            <button className="sidebar-nav-btn" onClick={() => setActiveTab('course')} style={buttonStyle(activeTab === 'course')}>📚 Courses & Enrollment</button>
+            <button className="sidebar-nav-btn" onClick={() => setActiveTab('exam')} style={buttonStyle(activeTab === 'exam')}>📋 Exams</button>
+            <button className="sidebar-nav-btn" onClick={() => setActiveTab('evaluation')} style={buttonStyle(activeTab === 'evaluation')}>📝 Evaluations</button>
+            <button className="sidebar-nav-btn" onClick={() => setActiveTab('result')} style={buttonStyle(activeTab === 'result')}>📊 Results</button>
             {user.isTA && (
-              <button onClick={() => setActiveTab('ta')} style={buttonStyle(activeTab === 'ta')}>🧑‍🏫 TA Panel</button>
+              <button className="sidebar-nav-btn" onClick={() => setActiveTab('ta')} style={buttonStyle(activeTab === 'ta')}>🧑‍🏫 TA Panel</button>
             )}
-            <button onClick={logout} style={{ marginTop: 'auto', ...buttonStyle(false) }}>🚪 Logout</button>
+            <button className="sidebar-nav-btn" onClick={logout} style={{ marginTop: 'auto', ...buttonStyle(false) }}>🚪 Logout</button>
           </>
         )}
       </div>

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { data, useNavigate } from 'react-router-dom';
 import { FaBook, FaUsers, FaGraduationCap, FaLaptopCode } from 'react-icons/fa';
 import '../styles/Teacher/TeacherDashboard.css';
@@ -46,6 +46,8 @@ export default function TeacherDashboard() {
   const [resultsOverlayOpen, setResultsOverlayOpen] = useState(false);
   const [selectedExamForResults, setSelectedExamForResults] = useState(null);
   const { setRefreshApp } = useContext(AppContext);
+  const sidebarRef = useRef(null);
+  const toggleBtnRef = useRef(null);
 
   useEffect(() => {
     document.body.style.background = '';
@@ -56,6 +58,26 @@ export default function TeacherDashboard() {
       document.body.style.minHeight = '';
     };
   }, []);
+
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (
+        sidebarOpen &&
+        sidebarRef.current &&
+        !sidebarRef.current.contains(event.target) &&
+        toggleBtnRef.current &&
+        !toggleBtnRef.current.contains(event.target)
+      ) {
+        setSidebarOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [sidebarOpen]);
 
   useEffect(() => {
     const token = localStorage.getItem('token');
@@ -762,11 +784,12 @@ export default function TeacherDashboard() {
 
       {/* Sidebar Toggle Button */}
       <button
+      ref={toggleBtnRef}
         className="sidebar-toggle-btn"
         style={{
           position: 'absolute',
-          top: '1rem',
-          left: '1rem',
+          top: '2rem',
+          width: '60px',
           zIndex: 1100,
           background: 'none',
           border: 'none',
@@ -787,6 +810,7 @@ export default function TeacherDashboard() {
 
       {/* Sidebar (collapsible) */}
       <div
+      ref={sidebarRef}
         className={`teacher-dashboard-sidebar${sidebarOpen ? ' open' : ' collapsed'}`}
         style={{
           ...sidebarStyle,
@@ -796,17 +820,18 @@ export default function TeacherDashboard() {
           zIndex: 1,
           width: sidebarOpen ? '250px' : '60px',
           transition: 'width 0.3s ease',
+          overflowX: 'hidden',
+          whiteSpace: 'nowrap',
         }}
-        onClick={() => setSidebarOpen(!sidebarOpen)}
       >
-        <h2 style={{ fontSize: sidebarOpen ? '1.6rem' : '0', fontWeight: 'bold', marginBottom: sidebarOpen ? '1rem' : '0', overflow: 'hidden', whiteSpace: 'nowrap' }}>Teacher Panel</h2>
+        <h2 style={{ fontSize: sidebarOpen ? '1.6rem' : '0', fontWeight: 'bold', marginTop: sidebarOpen ? '5rem' : '0', marginBottom: sidebarOpen ? '1rem' : '0', overflow: 'hidden', whiteSpace: 'nowrap', textAlign: 'left' }}>Teacher Panel</h2>
         {sidebarOpen && (
           <>
-            <button onClick={() => setActiveTab('home')} style={buttonStyle(activeTab === 'home')}>🏠 Home</button>
-            <button onClick={() => setActiveTab('role')} style={buttonStyle(activeTab === 'role')}>🧑‍💼 TA Manager</button>
-            <button onClick={() => setActiveTab('course')} style={buttonStyle(activeTab === 'course')}>📚 Courses</button>
-            <button onClick={() => setActiveTab('exam')} style={buttonStyle(activeTab === 'exam')}>📝 Exams</button>
-            <button onClick={logout} style={{ marginTop: 'auto', ...buttonStyle(false) }}>🚪 Logout</button>
+            <button className="sidebar-nav-btn" onClick={() => setActiveTab('home')} style={buttonStyle(activeTab === 'home')}>🏠 Home</button>
+            <button className="sidebar-nav-btn" onClick={() => setActiveTab('role')} style={buttonStyle(activeTab === 'role')}>🧑‍💼 TA Manager</button>
+            <button className="sidebar-nav-btn" onClick={() => setActiveTab('course')} style={buttonStyle(activeTab === 'course')}>📚 Courses</button>
+            <button className="sidebar-nav-btn" onClick={() => setActiveTab('exam')} style={buttonStyle(activeTab === 'exam')}>📝 Exams</button>
+            <button className="sidebar-nav-btn" onClick={logout} style={{ marginTop: 'auto', ...buttonStyle(false) }}>🚪 Logout</button>
           </>
         )}
       </div>

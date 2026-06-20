@@ -42,6 +42,15 @@ body {
 .sidebar-toggle-btn {
     display: none;
 }
+.sidebar-toggle-btn:hover {
+  transform: scale(1.1);
+  opacity: 0.8;
+}
+.sidebar-nav-btn:hover {
+  background-color: rgba(255, 255, 255, 0.1) !important; 
+  padding-left: 15px !important;
+  cursor: pointer;
+}
 .student-dashboard-main {
     flex: 1;
     margin-left: 0;
