@@ -1,6 +1,5 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import nodemailer from 'nodemailer';
 import crypto from 'crypto';
 import { User } from '../models/User.js';
 import sendEmail from '../utils/sendEmail.js';
@@ -353,15 +352,33 @@ export const resendVerificationCode = async (req, res) => {
 };
 
 export const registerUser = async (req, res) => {
-  const { name, email, password, role } = req.body;
+  const { name, email, password, role = 'student' } = req.body;
 
   try {
-    const userExists = await User.findOne({ email });
+    const normalizedEmail = email?.trim().toLowerCase();
+    if (!name?.trim() || !normalizedEmail || !password) {
+      return res.status(400).json({ message: 'Name, email, and password are required.' });
+    }
+
+    const passwordValidation = validatePassword(password);
+    if (!passwordValidation.isValid) {
+      return res.status(400).json({
+        message: 'Password does not meet requirements!',
+        errors: passwordValidation.errors
+      });
+    }
+
+    const validRoles = ['student', 'teacher', 'admin'];
+    if (!validRoles.includes(role)) {
+      return res.status(400).json({ message: 'Invalid role specified.' });
+    }
+
+    const userExists = await User.findOne({ email: normalizedEmail });
     if (userExists) {
       return res.status(400).json({ message: 'User already exists.' });
     }
 
-    const emailIsValid = emailValidator.validate(email);
+    const emailIsValid = emailValidator.validate(normalizedEmail);
     if (!emailIsValid) {
       return res.status(400).json({ message: 'Email address does not exist or is invalid.' });
     }
@@ -369,8 +386,8 @@ export const registerUser = async (req, res) => {
     const hashedPassword = await bcrypt.hash(password, 10);
 
     const user = await User.create({
-      name,
-      email,
+      name: name.trim(),
+      email: normalizedEmail,
       password: hashedPassword,
       role,
       isVerified: true,
@@ -392,7 +409,9 @@ export const registerUser = async (req, res) => {
       </div>
     `;
 
-    await sendEmail(user.email, 'Welcome to Peer Evaluation System', welcomeHtml);
+    if (process.env.EMAIL_USER && process.env.EMAIL_PASS) {
+      await sendEmail(user.email, 'Welcome to Peer Evaluation System', welcomeHtml);
+    }
 
     res.status(201).json({
       _id: user._id,
@@ -407,18 +426,23 @@ export const registerUser = async (req, res) => {
 };
 
 export const loginUser = async (req, res) => {
-  const { email, password } = req.body;
+  const emailAddress = req.body.email?.trim().toLowerCase();
+  const { password } = req.body;
 
   try {
-    const user = await User.findOne({ email });
+    if (!emailAddress || !password) {
+      return res.status(400).json({ message: 'Email and password are required.' });
+    }
+
+    const user = await User.findOne({ email: emailAddress });
     
     if (!user) {
-      const pendingRegistration = await VerificationCode.findOne({ email });
+      const pendingRegistration = await VerificationCode.findOne({ email: emailAddress });
       if (pendingRegistration) {
         return res.status(400).json({ 
           message: 'Please complete your registration by verifying your email.',
           requiresVerification: true,
-          email: email
+          email: emailAddress
         });
       }
       return res.status(400).json({ message: 'User not found.' });
@@ -428,10 +452,10 @@ export const loginUser = async (req, res) => {
       const verificationCode = generateVerificationCode();
       const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
-      await VerificationCode.deleteMany({ email });
+      await VerificationCode.deleteMany({ email: emailAddress });
 
       await VerificationCode.create({
-        email,
+        email: emailAddress,
         code: verificationCode,
         registrationData: {
           name: user.name,
@@ -454,12 +478,14 @@ export const loginUser = async (req, res) => {
         </div>
       `;
 
-      await sendEmail(email, 'Email Verification Required', verificationHtml);
+      if (process.env.EMAIL_USER && process.env.EMAIL_PASS) {
+        await sendEmail(emailAddress, 'Email Verification Required', verificationHtml);
+      }
 
       return res.status(400).json({ 
         message: 'Please verify your email. We\'ve sent a verification code to your email.',
         requiresVerification: true,
-        email: email
+        email: emailAddress
       });
     }
 
@@ -491,20 +517,31 @@ export const getProfile = async (req, res) => {
 };
 
 export const forgotPassword = async (req, res) => {
-  const { email } = req.body;
+  const emailAddress = req.body.email?.trim().toLowerCase();
 
   try {
-    const user = await User.findOne({ email });
-    if (!user) return res.status(404).json({ message: 'User not found' });
+    if (!emailAddress) {
+      return res.status(400).json({ message: 'Email is required.' });
+    }
 
-    const token = crypto.randomBytes(32).toString('hex');
-    user.resetToken = token;
+    const user = await User.findOne({ email: emailAddress });
+    if (!user) {
+      return res.status(404).json({ message: 'No account exists with this email.' });
+    }
+
+    if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
+      return res.status(503).json({
+        message: 'Password recovery email is not configured. Please contact an administrator.'
+      });
+    }
+
+    const resetToken = crypto.randomBytes(32).toString('hex');
+    user.resetToken = crypto.createHash('sha256').update(resetToken).digest('hex');
     user.tokenExpiry = Date.now() + 3600000;
     await user.save();
 
-    // const resetLink = `http://localhost:3000/reset-password/${token}`;
-    const CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:5000';
-    const resetLink = `${CLIENT_URL}/reset-password/${token}`;
+    const clientUrl = (process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/$/, '');
+    const resetLink = `${clientUrl}/reset-password/${resetToken}`;
     const html = `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #f9f9f9;">
         <div style="background-color: #ffffff; padding: 30px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1);">
@@ -588,24 +625,16 @@ export const forgotPassword = async (req, res) => {
         </div>
       </div>
     `;
-    const transporter = nodemailer.createTransport({
-      service: 'Gmail',
-      auth: {
-        user: process.env.EMAIL_USER,
-        pass: process.env.EMAIL_PASS,
-      },
-    });
-
-    await transporter.sendMail({
-      from: process.env.EMAIL_USER,
-      to: user.email,
-      subject: 'Password Reset for Peer Evaluation System',
+    await sendEmail(
+      user.email,
+      'Password Reset for Peer Evaluation System',
       html
-    });
+    );
 
     res.status(200).json({ message: 'Reset link sent to your email.' });
   } catch (err) {
-    res.status(500).json({ message: 'Server error' });
+    console.error('Password recovery email error:', err.message);
+    res.status(500).json({ message: 'Unable to send password recovery email.' });
   }
 };
 
@@ -614,8 +643,21 @@ export const resetPassword = async (req, res) => {
   const { password } = req.body;
 
   try {
+    if (!token || !password) {
+      return res.status(400).json({ message: 'Reset token and new password are required.' });
+    }
+
+    const passwordValidation = validatePassword(password);
+    if (!passwordValidation.isValid) {
+      return res.status(400).json({
+        message: 'Password does not meet requirements!',
+        errors: passwordValidation.errors
+      });
+    }
+
+    const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
     const user = await User.findOne({
-      resetToken: token,
+      resetToken: hashedToken,
       tokenExpiry: { $gt: Date.now() }
     });
 
@@ -654,4 +696,3 @@ export const changePassword = async (req, res) => {
     res.status(500).json({ message: 'Server error' });
   }
 };
-

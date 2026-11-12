@@ -24,7 +24,7 @@
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.15.1",
     "multer": "^2.0.1",
-    "nodemailer": "^7.0.3",
+    "nodemailer": "^7.0.13",
     "pdf-lib": "^1.17.1",
     "pdf-poppler": "^0.2.1",
     "pdfkit": "^0.17.1",

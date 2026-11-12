@@ -9,7 +9,6 @@ import {
   FaUser,
 } from "react-icons/fa";
 import { showMessage } from "../utils/Message";
-import VerificationModal from "../components/User/VerificationModal";
 import "../styles/User/Register.css";
 
 const PasswordRequirement = ({ met, text }) => (
@@ -28,8 +27,6 @@ export default function Register() {
   });
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [showVerificationModal, setShowVerificationModal] = useState(false);
-  const [emailForVerification, setEmailForVerification] = useState("");
   const [passwordValidation, setPasswordValidation] = useState({
     length: false,
     uppercase: false,
@@ -95,7 +92,7 @@ export default function Register() {
 
     try {
       const response = await fetch(
-        "http://localhost:5000/api/auth/send-verification-code",
+        "http://localhost:5001/api/auth/register",
         {
           method: "POST",
           headers: {
@@ -108,23 +105,15 @@ export default function Register() {
       const data = await response.json();
 
       if (response.ok) {
-        setEmailForVerification(formData.email);
-        setShowVerificationModal(true);
-        showMessage(
-          data.message || "Verification code sent successfully!",
-          "success"
-        );
+        handleRegistrationSuccess(data);
       } else {
         console.error("Failed to send verification code:", data);
-        showMessage(
-          data.message || "Failed to send verification code",
-          "error"
-        );
+        showMessage(data.message || "Registration failed", "error");
       }
     } catch (error) {
       console.error("Registration error:", error);
       showMessage(
-        "Failed to send verification code. Please try again.",
+        "Registration failed. Please try again.",
         "error"
       );
     } finally {
@@ -132,8 +121,7 @@ export default function Register() {
     }
   };
 
-  const handleVerificationSuccess = (userData) => {
-    setShowVerificationModal(false);
+  const handleRegistrationSuccess = (userData) => {
     showMessage("Registration completed successfully!", "success");
 
     localStorage.setItem("userInfo", JSON.stringify(userData));
@@ -147,11 +135,6 @@ export default function Register() {
     } else {
       navigate("/student");
     }
-  };
-
-  const handleVerificationClose = () => {
-    setShowVerificationModal(false);
-    setEmailForVerification("");
   };
 
   return (
@@ -295,14 +278,14 @@ export default function Register() {
               <option value="teacher" style={{ color: "#222" }}>
                 Teacher
               </option>
-              {/* <option value="admin" style={{ color: "#222" }}>
+              <option value="admin" style={{ color: "#222" }}>
                 Admin
-              </option> */}
+              </option>
             </select>
           </div>
 
           <button type="submit" disabled={loading} className="register-btn">
-            {loading ? "Sending Verification Code..." : "Register"}
+            {loading ? "Creating Account..." : "Register"}
           </button>
         </form>
 
@@ -317,13 +300,6 @@ export default function Register() {
       </div>
 
       {/* Verification Modal */}
-      {showVerificationModal && (
-        <VerificationModal
-          email={emailForVerification}
-          handleVerificationSuccess={handleVerificationSuccess}
-          handleVerificationClose={handleVerificationClose}
-        />
-      )}
     </div>
   );
 }

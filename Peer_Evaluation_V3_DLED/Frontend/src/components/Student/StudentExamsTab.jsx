@@ -146,35 +146,24 @@ export default function StudentExamsTab({
                 <td style={{ padding: "12px", fontWeight: 500 }}>
                   {(() => {
                     const now = new Date();
-                    const examDate = new Date(exam.date);
+                    const examDateKey = new Date(exam.date)
+                      .toISOString()
+                      .slice(0, 10);
+                    const examStart = new Date(
+                      `${examDateKey}T${exam.time}:00`
+                    );
+                    const examEnd = new Date(
+                      examStart.getTime() + (exam.duration || 0) * 60 * 1000
+                    );
 
-                    const isToday =
-                      now.getFullYear() === examDate.getFullYear() &&
-                      now.getMonth() === examDate.getMonth() &&
-                      now.getDate() === examDate.getDate();
-
-                    const [startHour, startMinute] = exam.time
-                      .split(":")
-                      .map(Number);
-                    const startMinutes = startHour * 60 + startMinute;
-                    const endMinutes = startMinutes + (exam.duration || 0);
-
-                    const currentMinutes =
-                      now.getHours() * 60 + now.getMinutes();
-
-                    if (!isToday) {
-                      return (
-                        <span style={{ color: "#888" }}>Submission time is over.</span>
-                      );
-                    }
-                    if (currentMinutes < startMinutes) {
+                    if (now < examStart) {
                       return (
                         <span style={{ color: "#888" }}>
                           Exam yet to start.
                         </span>
                       );
                     }
-                    if (currentMinutes >= endMinutes) {
+                    if (now >= examEnd) {
                       return (
                         <span style={{ color: "#888" }}>Submission time is over.</span>
                       );
