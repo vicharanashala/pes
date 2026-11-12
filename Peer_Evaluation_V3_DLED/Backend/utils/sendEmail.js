@@ -2,6 +2,10 @@ import nodemailer from "nodemailer";
 
 const sendEmail = async (to, subject, htmlContent) => {
   try {
+    if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
+      throw new Error("Email service is not configured.");
+    }
+
     const transporter = nodemailer.createTransport({
       service: "Gmail",
       auth: {
